@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sshtune"
+version = "0.1.0.dev0"
+description = "Edit, inspect and test OpenSSH client configuration"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.10"
+dependencies = ["PyGObject>=3.42"]
+
+[project.scripts]
+sshtune = "sshtune.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+sshtune = ["data/icons/hicolor/scalable/actions/*.svg"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

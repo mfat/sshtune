@@ -4,6 +4,8 @@ Milestones are dependency-ordered, not date commitments.
 
 ## M0 — Standalone proof of concept
 
+**Done 2026-11-30.** The window runs on `LocalBackend` with no SSH Pilot; open, edit, effective values and save verified on Xvfb; core tests migrated (300 pass); architecture tests pin no `sshpilot` import and a GTK-free core. Carried to M1: per-root trust (saved `Match exec` is still trusted as in SSH Pilot), removal of the override parameters and SSH Pilot wording in docstrings; to M2: the GUI test suite.
+
 Copy the editor and its core (see [architecture](architecture.md)), replace the daemon client with `LocalBackend`, and cut the SSH Pilot imports. Run the window on a scratch configuration with no SSH Pilot installed and no live user configuration. Verify open, edit, inspect and save. An architecture test proves no `sshpilot` import remains. Record origin and licensing in NOTICE.
 
 ## M1 — Core hardening

@@ -1,0 +1,36 @@
+sshtune
+Copyright 2026 mFat
+
+sshtune is free software, licensed under the GNU General Public License
+version 3 or later (see LICENSE).
+
+Code copied from SSH Pilot
+--------------------------
+Much of sshtune began as a one-time copy of SSH Pilot's Advanced
+Configuration editor and its configuration engine
+(https://github.com/mfat/sshpilot, GPL-3.0-or-later, same author), taken at
+commit 9777395be6231af38dff1ced40269e6f15d7bb7a (2026-11-30) and adapted
+here. The two projects are maintained separately from then on.
+
+  src/sshtune/core/ssh_config_document.py   <- sshpilot/ssh_config_document.py
+  src/sshtune/core/ssh_config_blocks.py     <- sshpilot/ssh_config_blocks.py
+  src/sshtune/core/advanced_config_model.py <- sshpilot/advanced_config_model.py
+  src/sshtune/core/advanced_config_fields.py<- sshpilot/advanced_config_fields.py
+  src/sshtune/core/ssh_config_draft.py      <- sshpilot/core/ssh_config_draft.py
+  src/sshtune/core/ssh_config_effective.py  <- sshpilot/core/ssh_config_effective.py
+  src/sshtune/core/keywords.py              <- sshpilot/core/connections/auth_preferences.py (part)
+  src/sshtune/core/store.py                 <- sshpilot/core/connections/ssh_config_loader.py,
+                                               ssh_config_store.py (functions)
+  src/sshtune/models.py                     <- sshpilot/api/models/connections.py (part)
+  src/sshtune/platform/*                    <- sshpilot/platform/*
+  src/sshtune/gtk/*                         <- sshpilot/advanced_config_*.py, route_strip.py,
+                                               ssh_config_answer.py, ssh_option_list.py (part),
+                                               gtk/advanced_config_messages.py
+  tests/core/*                              <- the matching sshpilot tests
+  tests/fixtures/ssh_config/golden_root.conf
+
+Icons
+-----
+src/sshtune/data/icons/ are copied from SSH Pilot's resources. Many are
+derived from the Adwaita icon theme (LGPL-3.0 / CC-BY-SA-3.0); confirm each
+icon's origin and licence before the first release.

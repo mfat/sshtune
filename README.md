@@ -16,7 +16,18 @@ sshtune is a planned standalone, cross-platform desktop application for editing,
 
 ## Status
 
-Pre-development planning. No standalone executable is available yet.
+Milestone M0 (standalone proof of concept): the editor runs on its own, with no SSH Pilot installed. Not ready for real configurations yet: see the [roadmap](docs/roadmap.md).
+
+## Running from source
+
+Needs Python 3.10+, PyGObject, GTK 4, libadwaita and GtkSourceView 5, and OpenSSH's `ssh` on the PATH.
+
+```sh
+PYTHONPATH=src python3 -m sshtune path/to/config     # default: ~/.ssh/config
+python3 -m pytest tests
+```
+
+Try it on a copy of your configuration until M1's safety work is done.
 
 ## Development approach
 
