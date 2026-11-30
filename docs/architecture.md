@@ -52,7 +52,7 @@ No askpass is set (`SSH_ASKPASS` and `SSH_ASKPASS_REQUIRE` are removed from the 
 
 ## Bundling gtkghostty
 
-gtkghostty (LGPL-2.1-or-later) is bundled exactly as SSH Pilot bundles it; copy the machinery, not just the idea:
+[gtkghostty](https://github.com/mfat/gtkghostty) (LGPL-2.1-or-later; confirmed running on Linux, Windows and macOS) is bundled from its release tags exactly as SSH Pilot bundles it; copy the machinery, not just the idea:
 
 - **One pinned release everywhere.** `subprojects/gtkghostty` holds the vendored source of a release tag (with `VENDORED`, `COPYING`, `NOTICE`), vendored rather than fetched so offline builders work. `scripts/update-gtkghostty.sh vX.Y.Z` replaces it and pins the Windows zip's checksum in `scripts/fetch-gtk.py` to the same tag; `--commit <sha>` vendors an untagged commit for trials. `tests/test_gtkghostty_pin.py` fails when the two disagree.
 - **Linux:** meson option `gtkghostty` (auto) builds the vendored copy into a private `<libdir>/sshtune`, with libghostty-vt copied there under its soname; `scripts/build-gtkghostty.sh` does the same for the AppImage. The app loads the typelib and library through a `private_gi.py` equivalent, never from the system GI path. Fedora's spec needs `_missing_build_ids_terminate_build 0` for the Zig library.
@@ -60,7 +60,7 @@ gtkghostty (LGPL-2.1-or-later) is bundled exactly as SSH Pilot bundles it; copy 
 - **Windows:** `scripts/fetch-gtk.py` installs the checksummed `gtkghostty-<v>-gvsbuild-<v>-x64.zip` from gtkghostty's release (`gtkghostty-1.dll`, `ghostty-vt.dll`, the GtkGhostty-1 typelib, licences); the PyInstaller spec collects them and `verify_bundle.py` checks they are present.
 - **macOS:** CI builds the vendored copy with `scripts/build-gtkghostty.sh` into the Homebrew prefix against the static libghostty-vt from Ghostty's XCFramework (no Zig), and the .app bundles it.
 
-Every package includes gtkghostty. If its typelib still fails to load at run time, Test Terminal is hidden and Quick Check remains; release gates require it to load in every shipped package.
+Every package includes gtkghostty. If its typelib still fails to load at run time (a broken install), Test Terminal is hidden and Quick Check remains; release gates require it to load in every shipped package.
 
 ## Platforms
 
@@ -72,7 +72,7 @@ Every package includes gtkghostty. If its typelib still fails to load at run tim
 
 Known issues SSH Pilot already hit, carried here as tests: Windows remote/local backslash handling, Win32 `ssh -G` doubling backslashes and omitting compression, a Windows CI ssh rejecting mirrored Include lines, `ssh.exe` needing `SystemRoot` in its environment; macOS Homebrew GTK 4.24.0 dropping arrow keys.
 
-Flatpak: proposed to use the host's ssh through `flatpak-spawn --host`, since the app's purpose is to show what the user's own ssh does; until that is decided, the Flatpak is built and tested but not published.
+Flatpak: every `ssh` (evaluation, Quick Check, Test Terminal) runs on the host through `flatpak-spawn --host`, since the app's purpose is to show what the user's own ssh does. This needs `--talk-name=org.freedesktop.Flatpak`, to be justified to Flathub reviewers. The sandbox's `/tmp` is invisible to the host, so draft and test folders go under `$XDG_RUNTIME_DIR/app/$FLATPAK_ID` (private, host-visible). To verify: the PTY reaches the host ssh through `flatpak-spawn` (prompts, resize, Ctrl+C), and the host `-E` log path is readable from the sandbox.
 
 ## Audit risks and acceptance
 
@@ -91,8 +91,11 @@ tests/test_advanced_config_no_damage.py, tests/test_advanced_config_model.py, te
 
 Source citations: [window](https://github.com/mfat/sshpilot/blob/5ccca2b297efaa19abc9ec4f8e61d40695fe5840/src/sshpilot/advanced_config_window.py), [draft evaluator](https://github.com/mfat/sshpilot/blob/5ccca2b297efaa19abc9ec4f8e61d40695fe5840/src/sshpilot/core/ssh_config_draft.py), [store](https://github.com/mfat/sshpilot/blob/5ccca2b297efaa19abc9ec4f8e61d40695fe5840/src/sshpilot/core/connections/ssh_config_store.py), [repository](https://github.com/mfat/sshpilot/blob/5ccca2b297efaa19abc9ec4f8e61d40695fe5840/src/sshpilot/core/connections/repository.py).
 
+## Decisions
+
+Agreed 2026-11-30: copy the code once (no shared package); the Flatpak uses the host's ssh; gtkghostty is bundled on every platform, and Test Terminal is hidden only if it fails to load.
+
 ## Open decisions
 
-- Flatpak ssh: host ssh via `flatpak-spawn --host` (proposed) or the runtime's ssh.
 - Package names and versioning, workspace file permissions, trust-policy UX.
 - Whether SSH Pilot later depends on sshtune's core (not before sshtune's core is stable).
