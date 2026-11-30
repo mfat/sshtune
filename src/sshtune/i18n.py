@@ -11,6 +11,11 @@ _PACKAGE_LOCALEDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "l
 
 
 def bind(localedir: Optional[str] = None) -> None:
+    if localedir is None:
+        try:
+            from .build_config import LOCALEDIR as localedir
+        except ImportError:
+            localedir = None
     folder = localedir or (_PACKAGE_LOCALEDIR if os.path.isdir(_PACKAGE_LOCALEDIR) else None)
     _gettext.bindtextdomain(DOMAIN, folder)
     _gettext.textdomain(DOMAIN)

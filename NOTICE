@@ -34,3 +34,13 @@ Icons
 src/sshtune/data/icons/ are copied from SSH Pilot's resources. Many are
 derived from the Adwaita icon theme (LGPL-3.0 / CC-BY-SA-3.0); confirm each
 icon's origin and licence before the first release.
+
+gtkghostty
+----------
+subprojects/gtkghostty is a vendored copy of gtkghostty
+(https://github.com/mfat/gtkghostty, LGPL-2.1-or-later; its own COPYING and
+NOTICE are inside), a release tag recorded in subprojects/gtkghostty/VENDORED
+(scripts/update-gtkghostty.sh). Packages that build it also carry
+libghostty-vt (MIT), with its licence under <libdir>/sshtune/licenses.
+
+src/sshtune/private_gi.py is copied from SSH Pilot.

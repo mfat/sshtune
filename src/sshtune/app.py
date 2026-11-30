@@ -181,6 +181,8 @@ class SshtuneApplication(Adw.Application):
         if display is not None:
             Gtk.IconTheme.get_for_display(display).add_search_path(_ICONS)
         self._settings = Settings()
+        Gtk.Window.set_default_icon_name(APP_ID if APP_ID == "io.github.mfat.sshtune"
+                                         else "io.github.mfat.sshtune")
         self._add_action("open", self._on_open, ["<Control>o"])
         self._add_action("open-default", lambda *_a: self.open_root(default_root()))
         self._add_action("about", self._on_about)
@@ -283,7 +285,7 @@ class SshtuneApplication(Adw.Application):
     def _on_about(self, *_args) -> None:
         about = Adw.AboutDialog(
             application_name="sshtune",
-            application_icon="text-x-generic-symbolic",
+            application_icon="io.github.mfat.sshtune",
             version=__version__,
             developer_name="mFat",
             license_type=Gtk.License.GPL_3_0,

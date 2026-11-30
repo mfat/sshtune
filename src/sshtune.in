@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+# Meson-installed launcher for sshtune: `python3 -m sshtune`.
+import sys
+
+# The package lands in the prefix's Python install dir, which is on sys.path
+# for /usr and /app but not for a custom --prefix.
+_moduledir = '@MODULEDIR@'
+if _moduledir not in sys.path:
+    sys.path.insert(1, _moduledir)
+
+if sys.argv[1:2] == ["check"]:
+    from sshtune.cli import main
+    sys.exit(main(sys.argv[2:]))
+if sys.argv[1:2] == ["lint"]:
+    from sshtune.cli import lint_main
+    sys.exit(lint_main(sys.argv[2:]))
+
+from sshtune.app import main
+
+sys.exit(main())

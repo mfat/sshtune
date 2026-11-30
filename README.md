@@ -34,6 +34,15 @@ scripts/run-gui-tests.sh                              # real-GTK tests on a priv
 
 The configuration engine and GTK4/libadwaita editor are copied once from SSH Pilot's Advanced Configuration and adapted here; the app runs in-process and does not require SSH Pilot or its daemon. Connection tests use the bundled [gtkghostty](https://github.com/mfat/gtkghostty) terminal widget. Linux ships first; Windows and macOS follow, each claimed once tested.
 
+## Building
+
+```sh
+meson setup build --prefix=/usr     # libghostty-vt via pkg-config enables the Test Terminal
+ninja -C build && meson test -C build && meson install -C build
+```
+
+gtkghostty (the Test Terminal) is vendored in `subprojects/gtkghostty` and installed privately in `<libdir>/sshtune`; `-Dgtkghostty=disabled` builds without it.
+
 ## Planning
 
 - [Product specification](docs/product.md)

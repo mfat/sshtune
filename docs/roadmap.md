@@ -52,6 +52,8 @@ Trace parser with fixtures from several OpenSSH builds; Quick Check; then the Te
 
 ## M4 — Packaging and beta
 
+**In progress.** Done 2026-11-30: meson build and install (launcher, `build_config.py`, desktop entry, AppStream metainfo — both validated by `meson test` — app icon, screenshot, po scaffolding); gtkghostty v0.4.0 vendored and built into `<libdir>/sshtune` with libghostty-vt, loaded privately (verified: an installed copy with no GI paths set runs the Test Terminal against the auth rig); `scripts/update-gtkghostty.sh` and a pin test. Next: deb, rpm, AppImage, Arch, Flatpak (portals + host PTY helper), Windows, macOS; translations.
+
 Copy SSH Pilot's gtkghostty bundling (vendored `subprojects/gtkghostty`, `update-gtkghostty.sh`, pin test, private libdir, Windows zip, macOS CI build; see [architecture](architecture.md#bundling-gtkghostty)). Linux packages first (deb, rpm, AppImage, Arch, and a portal-based Flatpak: see [architecture](architecture.md#flatpak-portals-first)), then Windows and macOS, each with gtkghostty loading. Translations ship with the messages module. Audit security and usability before release.
 
 ## M5 — Differentiated release

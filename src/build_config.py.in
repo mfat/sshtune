@@ -1,0 +1,11 @@
+"""Build-time configuration written by Meson at install time.
+
+Only a Meson install has this module; a checkout or pip install falls back
+to package-relative discovery.
+"""
+
+LOCALEDIR = '@LOCALEDIR@'
+
+#: Where the bundled gtkghostty widget is installed (library, libghostty-vt and
+#: the typelib under girepository-1.0); empty without it (meson option gtkghostty).
+GTKGHOSTTY_LIBDIR = '@GTKGHOSTTY_LIBDIR@'

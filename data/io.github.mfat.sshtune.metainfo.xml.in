@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.mfat.sshtune</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>sshtune</name>
+  <summary>Edit, inspect and test SSH configuration</summary>
+  <description>
+    <p>
+      sshtune edits OpenSSH client configuration files as they are, and shows
+      what ssh makes of them: for any host, the values ssh uses and the line
+      each one comes from, asked of your own OpenSSH.
+    </p>
+    <ul>
+      <li>Edit blocks as fields or as text; unchanged lines stay exactly as written</li>
+      <li>See the effective configuration of any user@host:port, unsaved changes included</li>
+      <li>Find problems ssh would complain about: file permissions, missing keys, Includes that match nothing</li>
+      <li>Test a connection with Quick Check, or in a terminal, and see each step it took</li>
+      <li>Nothing a configuration can run is run until you allow it</li>
+    </ul>
+  </description>
+  <developer id="io.github.mfat">
+    <name>mFat</name>
+  </developer>
+  <launchable type="desktop-id">io.github.mfat.sshtune.desktop</launchable>
+  <url type="homepage">https://github.com/mfat/sshtune</url>
+  <url type="bugtracker">https://github.com/mfat/sshtune/issues</url>
+  <url type="vcs-browser">https://github.com/mfat/sshtune</url>
+  <provides>
+    <binary>sshtune</binary>
+  </provides>
+  <recommends>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </recommends>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/mfat/sshtune/main/docs/screenshots/editor.png</image>
+      <caption>A Host block and the configuration it belongs to</caption>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-01" type="development">
+      <description>
+        <p>First development release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

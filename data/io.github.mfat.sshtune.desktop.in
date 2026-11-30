@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=sshtune
+GenericName=SSH Configuration Editor
+Comment=Edit, inspect and test OpenSSH client configuration
+Exec=sshtune %F
+Icon=io.github.mfat.sshtune
+Terminal=false
+Type=Application
+Categories=Development;Network;Utility;GTK;
+Keywords=ssh;ssh_config;openssh;configuration;
+StartupNotify=true

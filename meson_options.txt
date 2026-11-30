@@ -1,0 +1,6 @@
+option('gtkghostty',
+       type: 'feature', value: 'auto',
+       description: 'Build the bundled gtkghostty terminal widget (subprojects/gtkghostty) into <libdir>/sshtune for the Test Terminal. Needs libghostty-vt >= 1.0 (pkg-config) and GObject Introspection; auto builds it when they are found.')
+option('bundle_libghostty_vt',
+       type: 'boolean', value: true,
+       description: 'Copy libghostty-vt into <libdir>/sshtune next to the widget. Turn off where the distribution packages libghostty-vt itself.')

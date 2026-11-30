@@ -1,0 +1,16 @@
+data/io.github.mfat.sshtune.desktop.in
+data/io.github.mfat.sshtune.metainfo.xml.in
+src/sshtune/app.py
+src/sshtune/cli.py
+src/sshtune/gtk/advanced_config_block_row.py
+src/sshtune/gtk/advanced_config_effective_view.py
+src/sshtune/gtk/advanced_config_messages.py
+src/sshtune/gtk/advanced_config_raw_view.py
+src/sshtune/gtk/advanced_config_sidebar.py
+src/sshtune/gtk/advanced_config_structured_view.py
+src/sshtune/gtk/advanced_config_window.py
+src/sshtune/gtk/connection_test_messages.py
+src/sshtune/gtk/connection_test_window.py
+src/sshtune/gtk/route_strip.py
+src/sshtune/gtk/ssh_config_answer.py
+src/sshtune/i18n.py
