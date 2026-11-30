@@ -38,7 +38,7 @@ About 13,000 lines in total. The window controller and the effective and structu
 
 The window calls its client three times: `get_ssh_config_text`, `save_ssh_config_text`, `evaluate_ssh_config_draft`. `LocalBackend` implements those in-process: typed requests/results, structured error codes, a cancel token per request, and the existing rule that a newer evaluation supersedes an older one. Results are delivered on the GTK main loop.
 
-Define typed document snapshots, revisions, file IDs, evaluation contexts, trust policy and cancellation. Inject executable discovery, system-config policy and platform helpers. Keep OpenSSH-compatible user/system Include semantics even for arbitrary roots.
+Define typed document snapshots, revisions, file IDs, evaluation contexts, trust policy and cancellation. Inject executable discovery, a process runner (direct, or `flatpak-spawn --host` in the Flatpak), a file-access layer (direct, or document-portal paths mapped to host paths), system-config policy and platform helpers, so the core never tests for Flatpak itself. Keep OpenSSH-compatible user/system Include semantics even for arbitrary roots.
 
 ## Connection testing
 
@@ -66,13 +66,31 @@ Every package includes gtkghostty. If its typelib still fails to load at run tim
 
 | Platform | ssh | Package |
 | --- | --- | --- |
-| Linux | system ssh | deb, rpm, AppImage, Arch, Flatpak |
+| Linux | system ssh (Flatpak: the host's) | deb, rpm, AppImage, Arch, Flatpak |
 | Windows | `%SystemRoot%\System32\OpenSSH\ssh.exe` | PyInstaller + gvsbuild GTK |
 | macOS | `/usr/bin/ssh` | .app bundle, pinned GTK |
 
 Known issues SSH Pilot already hit, carried here as tests: Windows remote/local backslash handling, Win32 `ssh -G` doubling backslashes and omitting compression, a Windows CI ssh rejecting mirrored Include lines, `ssh.exe` needing `SystemRoot` in its environment; macOS Homebrew GTK 4.24.0 dropping arrow keys.
 
-Flatpak: every `ssh` (evaluation, Quick Check, Test Terminal) runs on the host through `flatpak-spawn --host`, since the app's purpose is to show what the user's own ssh does. This needs `--talk-name=org.freedesktop.Flatpak`, to be justified to Flathub reviewers. The sandbox's `/tmp` is invisible to the host, so draft and test folders go under `$XDG_RUNTIME_DIR/app/$FLATPAK_ID` (private, host-visible). To verify: the PTY reaches the host ssh through `flatpak-spawn` (prompts, resize, Ctrl+C), and the host `-E` log path is readable from the sandbox.
+
+## Flatpak: portals first
+
+Static permissions stay minimal: no `--filesystem=home`, no `--filesystem=~/.ssh`, no `--share=network` (the network is the host ssh's). The one exception is `--talk-name=org.freedesktop.Flatpak`, because every `ssh` (evaluation, Quick Check, Test Terminal) must be the user's own and runs on the host through `flatpak-spawn --host`; this is stated in the Flathub submission.
+
+| Need | Portal / mechanism |
+| --- | --- |
+| Open a config root or the SSH folder | File Chooser portal (`Gtk.FileDialog`, folder selection with hidden files shown). First run offers "Choose your SSH folder", starting at `~/.ssh`. |
+| Keep access between runs | Document portal: folder grants are persistent; recent roots store the document path. |
+| Includes outside a granted folder | Shown as "no access" with a Grant Access action (File Chooser again), never a static permission. |
+| Paths given to host ssh | Host path from the `user.document-portal.host-path` xattr (or `Documents.GetHostPaths`); mirrored drafts spell Includes as host paths. |
+| Draft and test folders | `$XDG_RUNTIME_DIR/app/$FLATPAK_ID` (private, and visible to the host; the sandbox's `/tmp` is not). |
+| Saving | Through the document mount: temp file + rename in the granted folder. Verify mode 0600, symlink targets and rename on the FUSE mount before claiming safe saves there. |
+| System file `/etc/ssh/ssh_config` and its Includes | No portal exists; read through the host (`flatpak-spawn --host cat`), read-only, no `host-etc` permission. |
+| Key-file checks (exists, permissions) | Inside granted folders directly; elsewhere `stat` through the host, or "not checked". |
+| Links, help, opening a file in another app | OpenURI portal (`Gtk.UriLauncher`, `Gtk.FileLauncher`). |
+| Dark mode, accent colour, fonts | Settings portal (libadwaita reads it). |
+
+Test Terminal under Flatpak: the sandbox cannot create a PTY the host can open (separate devpts), and a process cannot take over flatpak-spawn's controlling terminal. Use the model SSH Pilot's local terminal uses (Ptyxis's): a small host helper started with `flatpak-spawn --host --forward-fd` creates the PTY, sends the master back over the forwarded socket, runs `ssh` on the slave and waits. `GtkGhostty.Pty` only spawns today, so add `gtk_ghostty_pty_new_foreign (fd, pid)` to gtkghostty upstream (preferred); until then sshtune drives the master itself (read with a GLib watch → `feed()`, `input`/`reply` → write, `size-changed` → `TIOCSWINSZ`). Verify prompts, resize, Ctrl+C and helper exit (no leaked helpers).
 
 ## Audit risks and acceptance
 
@@ -93,7 +111,7 @@ Source citations: [window](https://github.com/mfat/sshpilot/blob/5ccca2b297efaa1
 
 ## Decisions
 
-Agreed 2026-11-30: copy the code once (no shared package); the Flatpak uses the host's ssh; gtkghostty is bundled on every platform, and Test Terminal is hidden only if it fails to load.
+Agreed 2026-11-30: copy the code once (no shared package); the Flatpak uses the host's ssh and portals for everything else; gtkghostty is bundled on every platform, and Test Terminal is hidden only if it fails to load.
 
 ## Open decisions
 

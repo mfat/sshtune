@@ -20,7 +20,7 @@ Trace parser with fixtures from several OpenSSH builds; Quick Check; then the Te
 
 ## M4 — Packaging and beta
 
-Copy SSH Pilot's gtkghostty bundling (vendored `subprojects/gtkghostty`, `update-gtkghostty.sh`, pin test, private libdir, Windows zip, macOS CI build; see [architecture](architecture.md#bundling-gtkghostty)). Linux packages first (deb, rpm, AppImage, Arch, Flatpak), then Windows and macOS, each with gtkghostty loading. Translations ship with the messages module. Audit security and usability before release.
+Copy SSH Pilot's gtkghostty bundling (vendored `subprojects/gtkghostty`, `update-gtkghostty.sh`, pin test, private libdir, Windows zip, macOS CI build; see [architecture](architecture.md#bundling-gtkghostty)). Linux packages first (deb, rpm, AppImage, Arch, and a portal-based Flatpak: see [architecture](architecture.md#flatpak-portals-first)), then Windows and macOS, each with gtkghostty loading. Translations ship with the messages module. Audit security and usability before release.
 
 ## M5 — Differentiated release
 
