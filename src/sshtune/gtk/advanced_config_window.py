@@ -84,7 +84,10 @@ CAUTION_DISMISSED_KEY = "ui.advanced_config_caution_dismissed"
 
 #: Below this width the sidebar folds away and the view switcher moves to
 #: the bottom of the window.
-_NARROW_BELOW = 760
+#: Below this the sidebar folds away: the Effective page needs ~665 px
+#: (its summary tiles) and the sidebar at least 220, so at 760-885 px
+#: the content did not fit (found by the GUI tests at 800 px).
+_NARROW_BELOW = 900
 _MIN_WIDTH, _MIN_HEIGHT = 360, 420
 
 #: How long the draft must have stood before its hosts are asked about ahead
@@ -691,8 +694,9 @@ class AdvancedConfigBase:
         return False
 
     def _first_index(self) -> int:
-        """The block selected when a file opens: its first Host block (the
-        global options say little on their own), else its first block."""
+        """The block selected when a file opens: its first Host or Match
+        block (the global options say little on their own), else its first
+        block."""
         for index, block in enumerate(self.editor.blocks):
             if block.kind != GLOBAL:
                 return index

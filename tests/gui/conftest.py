@@ -12,9 +12,8 @@ if os.environ.get("SSHTUNE_GUI_TESTS") != "1":
     collect_ignore_glob = ["test_*.py"]
 
 
-@pytest.fixture
-def gtk_app(tmp_path, monkeypatch):
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+@pytest.fixture(scope="session")
+def _session_app():
     import gi
 
     gi.require_version("Gtk", "4.0")
@@ -25,11 +24,22 @@ def gtk_app(tmp_path, monkeypatch):
     from sshtune.app import SshtuneApplication
 
     app = SshtuneApplication([])
-    app.register(None)          # runs startup: actions, settings, icons
-    yield app
-    for window in list(app.get_windows()):
+    app.register(None)          # runs startup once: actions, settings, icons
+    return app
+
+
+@pytest.fixture
+def gtk_app(_session_app, tmp_path, monkeypatch):
+    """The application, with this test's own trust store and no windows
+    left from another test."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    yield _session_app
+    for window in list(_session_app.get_windows()):
+        for monitor in getattr(window, "_monitors", ()):
+            monitor.cancel()
         window._closing = True
         window.destroy()
+    _pump(0.2)
 
 
 def _pump(seconds: float) -> None:

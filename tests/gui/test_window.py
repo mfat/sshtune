@@ -67,6 +67,7 @@ def test_trust_allow_and_take_back(gtk_app, tmp_path, open_root, pump, wait):
     root = tmp_path / "config"
     root.write_text(f'Match exec "touch {marker}"\n    User x\nHost web\n')
     window = open_root(root)
+    window.check_host("web")        # one host: the Match block alone names none
     assert wait(lambda: window._evaluation is not None and window._evaluation.pending_exec)
     assert window.banner.get_revealed() and not marker.exists()
     window._allow_exec()
