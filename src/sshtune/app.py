@@ -13,31 +13,57 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from . import i18n  # noqa: E402
+from . import __version__, i18n  # noqa: E402
 from .backend import LocalBackend  # noqa: E402
 from .core.store import display_name  # noqa: E402
+from .core.trust import root_key  # noqa: E402
 from .gtk.advanced_config_window import AdvancedConfigWindow  # noqa: E402
 from .platform.paths import openssh_user_dir  # noqa: E402
 from .settings import Settings  # noqa: E402
 
 APP_ID = os.environ.get("SSHTUNE_APP_ID", "io.github.mfat.sshtune")
 _ICONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "icons")
+RECENT_KEY = "recent_roots"
+RECENT_LIMIT = 10
+
+
+def default_root() -> str:
+    return str(openssh_user_dir() / "config")
 
 
 class EditorWindow(AdvancedConfigWindow):
     """The editor as an application window, titled after its file."""
 
-    def __init__(self, app: Adw.Application, backend: LocalBackend, settings: Settings) -> None:
+    def __init__(self, app: "SshtuneApplication", backend: LocalBackend, settings: Settings) -> None:
+        self._app = app
         self._settings = settings
         self._root_name = display_name(backend.store.root_path)
         super().__init__(None, backend)
         self.set_application(app)
         self._host_dirty_changed()
+        # An Adw.Window is no action map: the "win" actions get a group.
+        actions = Gio.SimpleActionGroup()
+        allowed = Gio.SimpleAction.new("allowed-commands", None)
+        allowed.connect("activate", lambda *_a: self.show_allowed_commands())
+        actions.add_action(allowed)
+        self.insert_action_group("win", actions)
+
+    @property
+    def root_path(self) -> str:
+        return str(self._client.store.root_path)
 
     def _app_config(self):
         return self._settings
+
+    def _host_header_end(self, header) -> None:
+        self.menu_button = Gtk.MenuButton(
+            icon_name="open-menu-symbolic", tooltip_text=_("Main Menu"),
+            menu_model=self._app.main_menu,
+        )
+        self.menu_button.set_primary(True)
+        header.pack_end(self.menu_button)
 
     def _host_dirty_changed(self) -> None:
         name = getattr(self, "_root_name", "")
@@ -47,12 +73,74 @@ class EditorWindow(AdvancedConfigWindow):
         if self.get_title() != title:
             self.set_title(title)
 
+    # -- Allowed Commands ----------------------------------------------------
+
+    def show_allowed_commands(self) -> None:
+        """The Match exec commands allowed for this configuration, each of
+        which can be taken back."""
+        dialog = Adw.Dialog(title=_("Allowed Commands"), content_width=560)
+        toolbar = Adw.ToolbarView()
+        toolbar.add_top_bar(Adw.HeaderBar())
+        page = Adw.PreferencesPage()
+        group = Adw.PreferencesGroup(
+            description=GLib.markup_escape_text(_(
+                "Commands this configuration runs when OpenSSH reads it "
+                "(Match exec), allowed word for word. A command taken back is "
+                "asked about again before it runs."
+            )),
+        )
+        page.add(group)
+        toolbar.set_content(page)
+        dialog.set_child(toolbar)
+        rows: List[Gtk.Widget] = []
+
+        def fill() -> None:
+            for row in rows:
+                group.remove(row)
+            rows.clear()
+            commands = self._client.trusted_commands()
+            if not commands:
+                empty = Adw.ActionRow(title=GLib.markup_escape_text(
+                    _("No commands are allowed for this configuration.")
+                ))
+                group.add(empty)
+                rows.append(empty)
+                return
+            for command in commands:
+                row = Adw.ActionRow(title=GLib.markup_escape_text(command))
+                row.add_css_class("monospace")
+                row.set_title_lines(4)
+                remove = Gtk.Button(
+                    icon_name="user-trash-symbolic", valign=Gtk.Align.CENTER,
+                    tooltip_text=_("Take Back"),
+                )
+                remove.add_css_class("flat")
+                remove.connect("clicked", lambda _b, c=command: take_back([c]))
+                row.add_suffix(remove)
+                group.add(row)
+                rows.append(row)
+
+        def take_back(commands) -> None:
+            try:
+                self._client.trust.forget(self._client.store.root_path, commands)
+            except OSError:
+                logging.getLogger(__name__).error("Could not save trust", exc_info=True)
+            fill()
+            self.trust_changed()
+
+        fill()
+        dialog.present(self)
+
 
 class SshtuneApplication(Adw.Application):
     def __init__(self, roots: List[str]) -> None:
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.NON_UNIQUE)
         self._roots = roots
         self._settings: Optional[Settings] = None
+        self.main_menu = Gio.Menu()
+        self._recent_section = Gio.Menu()
+
+    # -- start-up ----------------------------------------------------------------
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
@@ -60,23 +148,124 @@ class SshtuneApplication(Adw.Application):
         if display is not None:
             Gtk.IconTheme.get_for_display(display).add_search_path(_ICONS)
         self._settings = Settings()
-        quit_action = Gio.SimpleAction.new("quit", None)
-        quit_action.connect("activate", lambda *_a: self._quit())
-        self.add_action(quit_action)
-        self.set_accels_for_action("app.quit", ["<Control>q"])
+        self._add_action("open", self._on_open, ["<Control>o"])
+        self._add_action("open-default", lambda *_a: self.open_root(default_root()))
+        self._add_action("about", self._on_about)
+        self._add_action("quit", lambda *_a: self._quit(), ["<Control>q"])
+        recent = Gio.SimpleAction.new("open-recent", GLib.VariantType.new("s"))
+        recent.connect("activate", lambda _a, value: self.open_root(value.get_string()))
+        self.add_action(recent)
+
+        files = Gio.Menu()
+        files.append(_("Open…"), "app.open")
+        files.append(_("Open ~/.ssh/config"), "app.open-default")
+        self.main_menu.append_section(None, files)
+        self.main_menu.append_section(_("Recent"), self._recent_section)
+        trust = Gio.Menu()
+        trust.append(_("Allowed Commands…"), "win.allowed-commands")
+        self.main_menu.append_section(None, trust)
+        about = Gio.Menu()
+        about.append(_("About sshtune"), "app.about")
+        about.append(_("Quit"), "app.quit")
+        self.main_menu.append_section(None, about)
+        self._fill_recent()
+
+    def _add_action(self, name, callback, accels=None) -> None:
+        action = Gio.SimpleAction.new(name, None)
+        action.connect("activate", callback)
+        self.add_action(action)
+        if accels:
+            self.set_accels_for_action(f"app.{name}", accels)
+
+    def do_activate(self) -> None:
+        for root in self._roots:
+            self.open_root(root)
+
+    # -- windows -------------------------------------------------------------------
+
+    def window_for(self, root: str) -> Optional[EditorWindow]:
+        key = root_key(root)
+        for window in self.get_windows():
+            if isinstance(window, EditorWindow) and root_key(window.root_path) == key:
+                return window
+        return None
+
+    def open_root(self, root: str) -> EditorWindow:
+        """Show the configuration at *root*: its window if it has one."""
+        root = os.path.abspath(os.path.expanduser(root))
+        window = self.window_for(root)
+        if window is None:
+            window = EditorWindow(self, LocalBackend(root), self._settings)
+        window.present()
+        self._remember(root)
+        return window
 
     def _quit(self) -> None:
         for window in list(self.get_windows()):
             window.close()
 
-    def do_activate(self) -> None:
-        for root in self._roots:
-            EditorWindow(self, LocalBackend(root), self._settings).present()
+    # -- recent configurations ---------------------------------------------------
+
+    def recent_roots(self) -> List[str]:
+        value = self._settings.get_setting(RECENT_KEY, []) if self._settings else []
+        return [r for r in value if isinstance(r, str)] if isinstance(value, list) else []
+
+    def _remember(self, root: str) -> None:
+        if self._settings is None:
+            return
+        roots = [root] + [r for r in self.recent_roots() if root_key(r) != root_key(root)]
+        try:
+            self._settings.set_setting(RECENT_KEY, roots[:RECENT_LIMIT])
+        except OSError:
+            logging.getLogger(__name__).warning("Recent list not saved", exc_info=True)
+        self._fill_recent()
+
+    def _fill_recent(self) -> None:
+        self._recent_section.remove_all()
+        for root in self.recent_roots():
+            item = Gio.MenuItem.new(display_name(root), None)
+            item.set_action_and_target_value("app.open-recent", GLib.Variant.new_string(root))
+            self._recent_section.append_item(item)
+
+    # -- actions -----------------------------------------------------------------------
+
+    def _on_open(self, *_args) -> None:
+        dialog = Gtk.FileDialog(title=_("Open SSH Configuration"))
+        folder = openssh_user_dir()
+        if folder.is_dir():
+            dialog.set_initial_folder(Gio.File.new_for_path(str(folder)))
+        parent = self.get_active_window()
+
+        def chosen(source, result) -> None:
+            try:
+                file = source.open_finish(result)
+            except GLib.Error:
+                return                          # dismissed
+            path = file.get_path() if file is not None else None
+            if path:
+                self.open_root(path)
+
+        dialog.open(parent, None, chosen)
+
+    def _on_about(self, *_args) -> None:
+        about = Adw.AboutDialog(
+            application_name="sshtune",
+            application_icon="text-x-generic-symbolic",
+            version=__version__,
+            developer_name="mFat",
+            license_type=Gtk.License.GPL_3_0,
+            website="https://github.com/mfat/sshtune",
+            issue_url="https://github.com/mfat/sshtune/issues",
+            comments=_("Edit, inspect and test OpenSSH client configuration."),
+        )
+        about.present(self.get_active_window())
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="sshtune", description=_("Edit, inspect and test OpenSSH client configuration.")
+        prog="sshtune",
+        description=_("Edit, inspect and test OpenSSH client configuration."),
+        epilog=_("Also: sshtune check HOST, sshtune lint (see --help of each)."),
     )
     parser.add_argument(
         "config", nargs="*",
@@ -86,5 +275,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING)
     i18n.bind()
-    roots = args.config or [str(openssh_user_dir() / "config")]
-    return SshtuneApplication([os.path.abspath(os.path.expanduser(r)) for r in roots]).run([sys.argv[0]])
+    roots = args.config or [default_root()]
+    return SshtuneApplication(
+        [os.path.abspath(os.path.expanduser(r)) for r in roots]
+    ).run([sys.argv[0]])

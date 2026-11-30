@@ -72,6 +72,10 @@ class Answer:
     note: str = ""
     #: The lines of the block on screen (header and options).
     block_lines: frozenset = frozenset()
+    #: The port typed with the host (``-p``), if any.
+    port: Optional[int] = None
+    #: ``-F <root>`` when ssh reads the configuration only that way.
+    config_arg: str = ""
 
     @property
     def answered(self) -> bool:
@@ -142,6 +146,8 @@ class EffectiveItem(GObject.Object):
                 self.line = source.line
                 self.tooltip = _("Show this line")
                 self.kind = THIS_BLOCK if source.line in block_lines else OTHER
+            if getattr(source, "inferred", False):
+                self.tooltip += "\n" + messages.inferred_source_hint()
         if self.cell is not None:
             self.cell.bind(self)
 
@@ -369,7 +375,7 @@ class EffectiveView(Gtk.Box):
         # typed here (any host, for a block that names none: Host *, a
         # pattern, a Match rule, the global options).
         self.host_entry = Gtk.Entry(
-            placeholder_text=_("Host to check, e.g. server or user@server"),
+            placeholder_text=_("Host to check, e.g. server, user@server or server:2222"),
             hexpand=True,
         )
         self.host_entry.set_icon_from_icon_name(
@@ -554,7 +560,11 @@ class EffectiveView(Gtk.Box):
         self.asked.add_css_class("dim-label")
         asked.append(self.asked)
         #: The question put to OpenSSH, as a command (``ssh -G host``).
-        self.command = Gtk.Label(xalign=0)
+        self.command = Gtk.Label(xalign=0, wrap=True, hexpand=True)
+        # With -F and a long path the command is wider than the window:
+        # wrapped, not cut, so all of it can be read (and selected).
+        self.command.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        self.command.set_selectable(True)
         self.command.add_css_class("monospace")
         self.command.add_css_class("caption")
         self.command.add_css_class("dim-label")
@@ -785,8 +795,12 @@ class EffectiveView(Gtk.Box):
         self._stale = False
         answer = self._answer
         evaluation = answer.evaluation
-        command = "ssh -G " + (f"-l {answer.user} " if answer.user else "") + answer.host
-        self.command.set_label(command if answer.host else "ssh -G")
+        parts = ["ssh"] + ([answer.config_arg] if answer.config_arg else []) + ["-G"]
+        if answer.host:
+            parts += [f"-l {answer.user}"] if answer.user else []
+            parts += [f"-p {answer.port}"] if answer.port is not None else []
+            parts.append(answer.host)
+        self.command.set_label(" ".join(parts))
         for widget in (self.summary, self.order, self.chips_slot, self.table):
             widget.set_visible(answer.answered)
         self.note.set_visible(not answer.answered)

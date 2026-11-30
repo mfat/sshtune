@@ -105,6 +105,10 @@ class SshConfigDraftSource:
     file: str
     line: int
     block: str
+    #: Named by sshtune's own reading of the files rather than confirmed
+    #: by OpenSSH's answer (which blocks of the draft apply): the value is
+    #: OpenSSH's either way; which line it comes from is sshtune's reading.
+    inferred: bool = False
 
     def __post_init__(self) -> None:
         _draft_text(self.key, "source key", empty=False)

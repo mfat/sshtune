@@ -843,6 +843,7 @@ def _walk_included(
             file="" if path == own else real_of.get(path, str(entry["file"])),
             line=int(entry["line"]),
             block=str(entry["block"]),
+                inferred=True,
         )
 
     lines: List[SshConfigDraftLine] = []
@@ -922,6 +923,7 @@ def _walk(
                 file=str(entry["file"]),
                 line=int(entry["line"]),
                 block=str(entry["block"]),
+                inferred=True,
             )
 
     for block in scan_blocks(draft_text):

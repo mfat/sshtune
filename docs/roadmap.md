@@ -25,6 +25,16 @@ Byte-exact reads, per-root trust that gates every configuration command, cancell
 
 ## M2 — Standalone app
 
+**Done 2026-11-30.**
+- App: main menu (Open…, Open ~/.ssh/config, Recent, Allowed Commands…, About, Quit); one window per configuration; recent configurations kept.
+- Explicit target: the host field takes `[user@]host[:port]` (bracketed IPv6 for a port); the command shown is the one `ssh` would get, `-F <root>` included for roots outside `~/.ssh`.
+- Files changed on disk: watched; reloaded quietly without unsaved changes, a banner with Reload otherwise; the window's own saves are recognised by revision.
+- Problems (`core/diagnostics.py`, GTK-free): config files ssh refuses (owner, world/group writable — checked as OpenSSH 10.2 checks them, verified in a sandbox), Includes that match nothing, missing key files, private keys others can read. Header button with a list that jumps to the line; also `sshtune lint` (exit 0/1/2/3, `--json`, `--strict`).
+- Allowed Commands dialog: take trust back per command.
+- Sources found by sshtune's own reading (lines in included or system files) are marked inferred (Effective tooltip, CLI).
+- Checked on the demo profile's configuration and the developer's own `~/.ssh/config` (no false findings).
+- 338 tests pass. GUI tests (`tests/gui`, 6) written and not yet run: `scripts/run-gui-tests.sh`.
+
 Open arbitrary roots with explicit user/system policy, recent roots, an explicit host/user/port target separate from the selected block, file-conflict notices and diagnostics (unused lines, missing or loosely permitted keys, unreachable Includes). Validate on real configurations and automated GUI scenarios.
 
 ## M3 — Connection testing

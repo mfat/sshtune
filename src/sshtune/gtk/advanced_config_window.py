@@ -69,7 +69,8 @@ from ..models import (  # noqa: E402
 )
 from . import advanced_config_messages as messages  # noqa: E402
 from ..core.ssh_config_blocks import GLOBAL, HOST, LineMap  # noqa: E402
-from ..core.ssh_config_document import declared_hosts  # noqa: E402
+from ..core.ssh_config_document import declared_hosts
+from ..core.target import parse_target  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -183,10 +184,10 @@ def _ensure_css() -> None:
 
 
 def split_target(text: str) -> tuple:
-    """``(user, host)`` of ``[user@]host``; the user is None when absent."""
-    text = text.strip()
-    user, separator, host = text.rpartition("@")
-    return (user or None, host) if separator else (None, text)
+    """``(user, host)`` of ``[user@]host[:port]``; the user is None when
+    absent. See :func:`sshtune.core.target.parse_target` for the port."""
+    target = parse_target(text)
+    return target.user, target.host
 
 
 class AdvancedConfigBase:
@@ -354,6 +355,7 @@ class AdvancedConfigBase:
         self.stack.connect("notify::visible-child-name", self._on_page_shown)
 
         header = Adw.HeaderBar()
+        self.header = header
         self.switcher = Adw.ViewSwitcher(stack=self.stack)
         self.switcher.set_policy(Adw.ViewSwitcherPolicy.WIDE)
         header.set_title_widget(self.switcher)
@@ -376,6 +378,9 @@ class AdvancedConfigBase:
         self.redo_button.connect("clicked", lambda *_a: self.redo())
         header.pack_start(self.undo_button)
         header.pack_start(self.redo_button)
+        # The host's own end of the bar (the app's main menu): first, so it
+        # stands at the far end.
+        self._host_header_end(header)
         self.save_button = Gtk.Button(label=_("Save"), tooltip_text=_("Save") + " (Ctrl+S)")
         self.save_button.add_css_class("suggested-action")
         self.save_button.connect("clicked", lambda *_a: self.save())
@@ -385,6 +390,7 @@ class AdvancedConfigBase:
         )
         self.reload_button.connect("clicked", self._on_reload)
         header.pack_end(self.reload_button)
+        self._build_problems_button(header)
         if self.embedded:
             # No bar of its own under the main window's: the host shows
             # :attr:`header_widget` in its title row while the view is up.
@@ -628,6 +634,61 @@ class AdvancedConfigBase:
         self._check_at_open()
         self._apply_pending_target()
         self._apply_pending_block()
+        self._watch_files()
+
+    # -- files changed on disk ------------------------------------------------
+
+    def _watch_files(self) -> None:
+        """Watch every file of the configuration: another editor (or a
+        dotfiles tool) may change one while it is open here."""
+        for monitor in getattr(self, "_monitors", ()):
+            monitor.cancel()
+        self._monitors = []
+        self._disk_source = getattr(self, "_disk_source", 0)
+        root = getattr(getattr(self._client, "store", None), "root_path", None)
+        paths = ([str(root)] if root is not None else []) + [
+            ref.file for ref in self._files[1:] if ref.file
+        ]
+        for path in paths:
+            try:
+                monitor = Gio.File.new_for_path(path).monitor_file(
+                    Gio.FileMonitorFlags.WATCH_MOVES, None
+                )
+            except GLib.Error:
+                continue
+            monitor.connect("changed", self._on_disk_event)
+            self._monitors.append(monitor)
+
+    def _on_disk_event(self, *_args) -> None:
+        if self._disk_source:
+            GLib.source_remove(self._disk_source)
+        self._disk_source = GLib.timeout_add(500, self._check_disk)
+
+    def _check_disk(self) -> bool:
+        """Whether the configuration on disk is still the one loaded: its
+        revision says, so this window's own saves are no news."""
+        self._disk_source = 0
+        store = getattr(self._client, "store", None)
+        if store is None or not self._loaded or self._saving:
+            return False
+        loaded = self._revision
+
+        def done(revision, error) -> None:
+            if error is not None or revision == self._revision or loaded != self._revision:
+                return              # unreadable now, unchanged, or reloaded meanwhile
+            if self._saving:
+                return
+            if self.dirty or self.raw.pending:
+                self._show_file_banner(
+                    _("The SSH configuration changed on disk since it was opened."),
+                    _("Reload"), self._on_reload,
+                )
+                return
+            self._load()
+            self._toasts.add_toast(Adw.Toast.new(_("Reloaded: the file changed on disk")))
+
+        self._run(lambda: store.revision() or "empty", done)
+        return False
 
     def _first_index(self) -> int:
         """The block selected when a file opens: its first Host block (the
@@ -1048,6 +1109,9 @@ class AdvancedConfigBase:
 
     def _tell_closed(self) -> None:
         first = not self._told_closed
+        for monitor in getattr(self, "_monitors", ()):
+            monitor.cancel()
+        self._monitors = []
         self._closing = self._told_closed = True
         if first:
             for listener in self._closed_listeners:
@@ -1638,18 +1702,20 @@ class AdvancedConfigBase:
     # ------------------------------------------------------------------
 
     def _request(self) -> Optional[EvaluateSshConfigDraftRequest]:
-        user, host = split_target(self.target_text())
+        target = parse_target(self.target_text())
+        host = target.host
         if not host or any(char.isspace() for char in host):
             return None
         try:
             return EvaluateSshConfigDraftRequest(
-                text=self.editor.text, host=host, user=user,
+                text=self.editor.text, host=host, user=target.user, port=target.port,
                 file=self._file,
             )
         except (TypeError, ValueError):
             return None
 
     def _schedule_evaluation(self, *, now: bool = False, idle: bool = False) -> None:
+        self._queue_problems()
         if self._evaluate_source:
             GLib.source_remove(self._evaluate_source)
             self._evaluate_source = 0
@@ -1900,6 +1966,17 @@ class AdvancedConfigBase:
 
         return None, work
 
+    def _host_header_end(self, header) -> None:
+        """Pack the host's own buttons at the end of the header bar."""
+
+    def trust_changed(self) -> None:
+        """Trust in the configuration's commands changed elsewhere (the
+        Allowed Commands dialog): what was answered before is of another
+        question; ask again."""
+        self._trust_serial += 1
+        self._forget_answers()
+        self._schedule_evaluation(now=True)
+
     def _allow_exec(self) -> None:
         """Trust the commands the banner lists, word for word, for this
         configuration, and ask again. Kept: the configuration opened later
@@ -1950,7 +2027,8 @@ class AdvancedConfigBase:
         block = self.editor.find_block(self.selected_uid)
         if answered and block is not None and not block.disabled:
             applies_selected = block.kind == GLOBAL or lines.headers.get(block.uid, 0) in matched
-        user, host = split_target(self.target_text())
+        target = parse_target(self.target_text())
+        user, host = target.user, target.host
         self.structured.show_answer(AnswerView(
             evaluation, lines, host=host, applies=applies_selected,
             related_hosts=related[1] if related is not None else None,
@@ -1966,8 +2044,126 @@ class AdvancedConfigBase:
         self.effective.show(Answer(
             evaluation, list(self.editor.blocks), lines, user, host,
             note=messages.related_note(related[1]) if related is not None else "",
-            block_lines=block_lines,
+            block_lines=block_lines, port=target.port, config_arg=self._config_arg(),
         ))
+
+    def _config_arg(self) -> str:
+        """``-F <root>`` when ``ssh`` reads the configuration only that way
+        (any root but ~/.ssh/config), for the command the views show."""
+        root = getattr(getattr(self._client, "store", None), "root_path", None)
+        if root is None:
+            return ""
+        from ..core.ssh_config_effective import launch_config_file
+        from ..core.store import display_name
+
+        if launch_config_file(str(root)) is None:
+            return ""
+        return "-F " + display_name(root)
+
+
+    # ------------------------------------------------------------------
+    # problems ssh would complain about (sshtune.core.diagnostics)
+    # ------------------------------------------------------------------
+
+    def _build_problems_button(self, header) -> None:
+        self._problems_source = 0
+        self._problems_serial = 0
+        self.problems_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        self.problems_list.add_css_class("boxed-list")
+        self.problems_list.connect("row-activated", self._on_problem_activated)
+        self.problems_list.set_size_request(440, -1)
+        scroller = Gtk.ScrolledWindow(
+            hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True,
+            propagate_natural_width=True, max_content_height=420,
+        )
+        scroller.set_child(self.problems_list)
+        popover = Gtk.Popover(child=scroller)
+        self.problems_label = Gtk.Label()
+        box = Gtk.Box(spacing=6)
+        box.append(Gtk.Image.new_from_icon_name("dialog-warning-symbolic"))
+        box.append(self.problems_label)
+        self.problems_button = Gtk.MenuButton(child=box, popover=popover)
+        self.problems_button.add_css_class("flat")
+        self.problems_button.set_visible(False)
+        header.pack_end(self.problems_button)
+        self.problems: tuple = ()
+
+    def _queue_problems(self) -> None:
+        if not hasattr(self, "_problems_source") or not hasattr(self._client, "problems"):
+            return
+        if self._problems_source:
+            GLib.source_remove(self._problems_source)
+        self._problems_source = GLib.timeout_add(400, self._refresh_problems)
+
+    def _refresh_problems(self) -> bool:
+        self._problems_source = 0
+        if not self._loaded:
+            return False
+        self._problems_serial += 1
+        serial = self._problems_serial
+        texts = None
+        current = self._file_path()
+        if current is not None and (self.editor.dirty or self.raw.pending):
+            texts = {current: self.editor.text}
+
+        def done(result, error) -> None:
+            if serial != self._problems_serial:
+                return              # a newer check is on its way
+            if error is not None:
+                logger.debug("Problems could not be checked", exc_info=error)
+                result = ()
+            self._show_problems(tuple(result))
+
+        self._run(lambda: self._client.problems(texts), done)
+        return False
+
+    def _file_path(self) -> Optional[str]:
+        """The path of the file on screen."""
+        if self._file:
+            return self._file
+        root = getattr(getattr(self._client, "store", None), "root_path", None)
+        return str(root) if root is not None else None
+
+    def _show_problems(self, problems: tuple) -> None:
+        self.problems = problems
+        while (row := self.problems_list.get_first_child()) is not None:
+            self.problems_list.remove(row)
+        root = str(getattr(getattr(self._client, "store", None), "root_path", "") or "")
+        from ..core import diagnostics
+        from ..core.store import display_name
+
+        for finding in problems:
+            row = Adw.ActionRow(
+                title=GLib.markup_escape_text(messages.finding_text(finding)),
+                subtitle=GLib.markup_escape_text(
+                    display_name(finding.file) + (f":{finding.line}" if finding.line else "")
+                ),
+                activatable=bool(finding.line),
+            )
+            row.set_title_lines(3)
+            icon = Gtk.Image.new_from_icon_name(
+                "dialog-error-symbolic" if finding.severity == diagnostics.ERROR
+                else "dialog-warning-symbolic"
+            )
+            if finding.severity == diagnostics.ERROR:
+                icon.add_css_class("error")
+            else:
+                icon.add_css_class("warning")
+            row.add_prefix(icon)
+            row._finding = finding
+            row._file = "" if finding.file == root else finding.file
+            self.problems_list.append(row)
+        self.problems_label.set_label(messages.problems_title(len(problems)))
+        self.problems_button.set_tooltip_text(messages.problems_title(len(problems)))
+        self.problems_button.set_visible(bool(problems))
+
+    def _on_problem_activated(self, _list, row) -> None:
+        finding = getattr(row, "_finding", None)
+        if finding is None or not finding.line:
+            return
+        self.problems_button.popdown()
+        self._remember()
+        self.go_to(file=row._file, line=finding.line)
 
 
 class AdvancedConfigWindow(AdvancedConfigBase, Adw.Window):

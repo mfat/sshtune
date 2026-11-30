@@ -712,3 +712,15 @@ def test_the_command_line_beats_the_configuration_s_lines(tmp_path):
     assert states[3].state is State.SHADOWED
     assert states[4].state is State.APPLIED
     assert "user" not in evaluation.defaults and "port" not in evaluation.defaults
+
+
+def test_sources_from_other_files_are_marked_inferred(tmp_path):
+    """OpenSSH says which of the draft's blocks apply; a line in an
+    included file is sshtune's own reading, and is marked so."""
+    _as_user_folder(tmp_path)
+    included = tmp_path / "extra.conf"
+    included.write_text("Host web1\n    Port 2200\n")
+    evaluation = _isolated(tmp_path, f"Host web1\n    User x\nInclude {included}\n")
+    sources = {s.key: s for s in evaluation.sources}
+    assert sources["user"].inferred is False and sources["user"].file == ""
+    assert sources["port"].inferred is True and sources["port"].file == str(included)

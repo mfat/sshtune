@@ -331,6 +331,14 @@ def command_line_source() -> str:
     return _("the command line")
 
 
+def inferred_source_hint() -> str:
+    """Under a source sshtune found by reading the files itself."""
+    return _(
+        "Found by sshtune reading the files: OpenSSH reports the value, "
+        "not the line it comes from."
+    )
+
+
 def unknown_source() -> str:
     """A value no line this window can see accounts for."""
     return _("Set by the configuration")
@@ -449,3 +457,33 @@ def key_status_text(state: str, mode: int = 0) -> str:
     if state == "unchecked":
         return _("Checked when connecting")
     return ""
+
+
+# -- problems (sshtune.core.diagnostics) ----------------------------------------
+
+def finding_text(finding) -> str:
+    """What is wrong, and what ssh does about it."""
+    from ..core import diagnostics as d
+    from ..core.store import display_name
+
+    subject = display_name(finding.subject) if finding.subject.startswith("/") else finding.subject
+    text = {
+        d.CONFIG_FOREIGN_OWNER: _("Owned by another user: ssh refuses to read it."),
+        d.CONFIG_WORLD_WRITABLE: _("Writable by every user: ssh refuses to read it."),
+        d.CONFIG_GROUP_WRITABLE: _(
+            "Writable by its group: ssh refuses to read it on most systems "
+            "(Debian and Ubuntu allow it when the group is yours alone)."
+        ),
+        d.INCLUDE_NO_MATCH: _("Include {pattern} matches no file: ssh skips it."),
+        d.KEY_FILE_MISSING: _("{file} does not exist: ssh skips it."),
+        d.KEY_FILE_OPEN: _("{file} can be read by other users: ssh refuses to use this key."),
+    }.get(finding.code, finding.code)
+    return text.format(pattern=subject, file=subject)
+
+
+def problems_title(count: int) -> str:
+    return ngettext("{count} Problem", "{count} Problems", count).format(count=count)
+
+
+def no_problems_text() -> str:
+    return _("No problems found")

@@ -61,3 +61,35 @@ def test_check_never_loads_gtk(tmp_path):
     result = subprocess.run([sys.executable, "-c", code, str(config)],
                             capture_output=True, text=True, env=env, timeout=60)
     assert result.stdout.strip().splitlines()[-1] == "[]"
+
+
+def _lint(tmp_path, *args):
+    env = dict(os.environ, PYTHONPATH=str(SRC), XDG_CONFIG_HOME=str(tmp_path / "xdg"))
+    return subprocess.run(
+        [sys.executable, "-m", "sshtune", "lint", *args],
+        capture_output=True, text=True, env=env, timeout=60,
+    )
+
+
+def test_lint_reports_rejected_lines_and_problems(tmp_path):
+    config = tmp_path / "config"
+    config.write_text("Include sshtune-lint-missing.conf\nHost x\n    Bogus 1\n")
+    result = _lint(tmp_path, "-F", str(config), "--json")
+    assert result.returncode == 2
+    data = json.loads(result.stdout)
+    assert data["rejected"][0]["line"] == 3
+    assert [p["code"] for p in data["problems"]] == ["include_no_match"]
+
+
+def test_lint_warnings_pass_unless_strict(tmp_path):
+    config = tmp_path / "config"
+    config.write_text("Include sshtune-lint-missing.conf\nHost x\n")
+    assert _lint(tmp_path, "-F", str(config)).returncode == 0
+    assert _lint(tmp_path, "-F", str(config), "--strict").returncode == 2
+
+
+def test_lint_says_when_openssh_s_check_was_skipped(tmp_path):
+    config = tmp_path / "config"
+    config.write_text('Match exec "true"\n    User x\n')
+    result = _lint(tmp_path, "-F", str(config))
+    assert result.returncode == 3 and "skipped" in result.stderr

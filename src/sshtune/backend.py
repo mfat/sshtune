@@ -61,6 +61,19 @@ class LocalBackend:
         target = str(self.store.config_file(file)) if file else None
         return DraftContext(root_path=str(self.store.root_path), target_path=target)
 
+    def problems(self, texts=None):
+        """What ssh would complain about in this configuration's files
+        (:mod:`sshtune.core.diagnostics`); *texts* maps a path to unsaved
+        text."""
+        from .core.diagnostics import find_problems
+        from .core.ssh_config_effective import launch_config_file
+
+        root = self.store.root_path
+        return find_problems(
+            self.store.config_files(),
+            root_checked=launch_config_file(str(root)) is None, texts=texts,
+        )
+
     def trusted_commands(self) -> Tuple[str, ...]:
         return self.trust.trusted(self.store.root_path)
 
