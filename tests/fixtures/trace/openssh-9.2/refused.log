@@ -1,0 +1,9 @@
+OpenSSH_9.2p1 Debian-2+deb12u10, OpenSSL 3.0.20 7 Apr 2026
+debug1: Reading configuration data /home/user/.ssh/config
+debug1: /home/user/.ssh/config line 13: Applying options for rig-refused
+debug1: /home/user/.ssh/config line 15: Applying options for rig-*
+debug2: resolve_canonicalize: hostname 127.0.0.1 is address
+debug1: Connecting to 127.0.0.1 [127.0.0.1] port 2299.
+debug2: fd 3 setting O_NONBLOCK
+debug1: connect to address 127.0.0.1 port 2299: Connection refused
+ssh: connect to host 127.0.0.1 port 2299: Connection refused

@@ -1,0 +1,96 @@
+"""The trace parser against real ssh -vv logs of OpenSSH 8.9-10.6
+(tests/fixtures/trace, captured against the auth rig)."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from sshtune.core import trace as t
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "trace"
+VERSIONS = sorted(p.name for p in FIXTURES.iterdir())
+
+EXPECTED = {
+    "ok": t.OUTCOME_OK,
+    "passphrase": t.OUTCOME_NEEDS_PASSPHRASE,
+    "password": t.OUTCOME_NEEDS_PASSWORD,
+    "kbdint": t.OUTCOME_NEEDS_PASSWORD,
+    "jump": t.OUTCOME_OK,
+    "refused": t.OUTCOME_CONNECT_REFUSED,
+    "dns": t.OUTCOME_RESOLVE_FAILED,
+    "unknown_hostkey": t.OUTCOME_HOSTKEY_UNKNOWN,
+    "changed_hostkey": t.OUTCOME_HOSTKEY_CHANGED,
+}
+
+
+def _cases():
+    for version in VERSIONS:
+        for name, outcome in EXPECTED.items():
+            path = FIXTURES / version / f"{name}.log"
+            if path.exists():
+                yield pytest.param(path, outcome, id=f"{version}-{name}")
+
+
+def test_every_version_has_fixtures():
+    assert VERSIONS == ["openssh-10.2", "openssh-10.6", "openssh-8.9", "openssh-9.2"]
+
+
+@pytest.mark.parametrize("path, outcome", list(_cases()))
+def test_outcome(path, outcome):
+    assert t.parse(path.read_text()).outcome() == outcome
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_a_good_connection(version):
+    trace = t.parse((FIXTURES / version / "ok.log").read_text())
+    (leg,) = trace.legs
+    assert (leg.host, leg.port, leg.user) == ("127.0.0.1", "2201", "pilot")
+    assert all(state == t.OK for state in leg.stages.values())
+    assert leg.method_used == "publickey"
+    assert leg.keys_accepted == ["/home/user/.ssh/id_nopass"]
+    assert leg.known_in[0] == "/home/user/.ssh/known_hosts"
+    assert leg.software.startswith("OpenSSH_9.2")
+    assert [line for _f, line, _p in trace.config_applied][:1] == [1]
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_a_jump_host_is_its_own_leg(version):
+    trace = t.parse((FIXTURES / version / "jump.log").read_text())
+    hop, destination = trace.legs
+    assert hop.method_used == destination.method_used == "publickey"
+    assert not hop.via_proxy and destination.via_proxy
+    assert hop.stages[t.CONNECT] == t.OK and destination.stages[t.AUTH] == t.OK
+    assert trace.proxies
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_failures_say_where_they_stopped(version):
+    refused = t.parse((FIXTURES / version / "refused.log").read_text())
+    assert refused.destination.stages[t.CONNECT] == t.FAILED
+    assert refused.destination.port == "2299" and not refused.legs
+    dns = t.parse((FIXTURES / version / "dns.log").read_text())
+    assert dns.destination.stages[t.RESOLVE] == t.FAILED
+    assert dns.destination.host == "nohost.invalid"
+    changed = t.parse((FIXTURES / version / "changed_hostkey.log").read_text())
+    assert changed.destination.stages[t.HOSTKEY] == t.FAILED
+    assert changed.destination.offending[0].endswith("known_hosts")
+    passphrase = t.parse((FIXTURES / version / "passphrase.log").read_text())
+    assert passphrase.destination.keys_accepted == ["/home/user/.ssh/id_pass"]
+
+
+def test_a_live_log_is_running_until_it_ends():
+    text = (FIXTURES / "openssh-10.2" / "ok.log").read_text().splitlines()
+    trace = t.Trace()
+    for line in text[:20]:
+        trace.feed(line)
+    assert trace.outcome(finished=False) == t.OUTCOME_RUNNING
+    for line in text[20:]:
+        trace.feed(line)
+    assert trace.outcome(finished=False) == t.OUTCOME_OK
+
+
+def test_unknown_lines_are_kept():
+    trace = t.parse("debug1: something new\nA banner from the server\n")
+    assert [e.kind for e in trace.events] == ["other", "message"]
+    assert trace.messages == ["A banner from the server"]

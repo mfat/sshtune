@@ -1,0 +1,5 @@
+debug1: OpenSSH_10.2p1 Ubuntu-2ubuntu3.8, OpenSSL 3.5.5 27 Jan 2026
+debug1: Reading configuration data /home/user/.ssh/config
+debug1: /home/user/.ssh/config line 24: Applying options for nohost.invalid
+debug2: resolving "nohost.invalid" port 22
+ssh: Could not resolve hostname nohost.invalid: Name or service not known

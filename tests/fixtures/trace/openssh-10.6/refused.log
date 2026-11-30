@@ -1,0 +1,12 @@
+debug1: OpenSSH_10.6p2, OpenSSL 4.1.0 23 Oct 2026
+debug1: Reading configuration data /home/user/.ssh/config
+debug1: /home/user/.ssh/config line 13: Applying options for rig-refused
+debug1: /home/user/.ssh/config line 15: Applying options for rig-*
+debug2: resolve_canonicalize: hostname 127.0.0.1 is address
+debug1: loaded pubkey from /home/user/.ssh/id_nopass: ED25519 SHA256:GIbKIsOyN191KWplb9aYa4vFP+fFjepCs+wdAUXBEug
+debug1: identity file /home/user/.ssh/id_nopass type 2
+debug1: no identity pubkey loaded from /home/user/.ssh/id_nopass
+debug1: Connecting to 127.0.0.1 [127.0.0.1] port 2299.
+debug2: fd 3 setting O_NONBLOCK
+debug1: connect to address 127.0.0.1 port 2299: Connection refused
+ssh: connect to host 127.0.0.1 port 2299: Connection refused

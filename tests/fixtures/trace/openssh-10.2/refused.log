@@ -1,0 +1,9 @@
+debug1: OpenSSH_10.2p1 Ubuntu-2ubuntu3.8, OpenSSL 3.5.5 27 Jan 2026
+debug1: Reading configuration data /home/user/.ssh/config
+debug1: /home/user/.ssh/config line 15: Applying options for rig-refused
+debug1: /home/user/.ssh/config line 17: Applying options for rig-*
+debug2: resolve_canonicalize: hostname 127.0.0.1 is address
+debug1: Connecting to 127.0.0.1 [127.0.0.1] port 2299.
+debug2: fd 3 setting O_NONBLOCK
+debug1: connect to address 127.0.0.1 port 2299: Connection refused
+ssh: connect to host 127.0.0.1 port 2299: Connection refused
