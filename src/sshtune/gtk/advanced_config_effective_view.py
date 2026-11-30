@@ -2,10 +2,10 @@
 being checked (``ssh -G``), and where each value comes from.
 
 Each value is counted as set by the block on screen, by another block or
-file (Settings ▸ SSH Options included), or left at OpenSSH's default; a
+file, by the command line, or left at OpenSSH's default; a
 chip per kind shows how many there are and filters the list. A source in
 this configuration is a button that shows its line. A value with a problem
-(lines of the block on screen that go unused or Settings override, a key
+(lines of the block on screen that go unused, a key
 file that is missing or that other users can read) is marked with a warning and says what is wrong.
 
 Showing an answer has to be cheap: one arrives after every click and every
@@ -41,14 +41,12 @@ ALL, THIS_BLOCK, OTHER, DEFAULT = "all", "this", "other", "default"
 ATTENTION = "attention"
 
 #: How much a problem matters, most first: a file OpenSSH will not use,
-#: lines of the block that go unused ("No effect" in Directives), lines
-#: Settings override ("Overridden" in Structured).
-ERROR, IGNORED, OVERRIDDEN = "error", "ignored", "overridden"
-_SEVERITY = (ERROR, IGNORED, OVERRIDDEN)
-#: The colour each is shown in: red for what does not take effect as
-#: written, purple (as Structured's pill) for what Settings decide.
-_STYLE = {ERROR: "error", IGNORED: "error", OVERRIDDEN: "purple"}
-_STYLES = ("error", "purple")
+#: lines of the block that go unused ("No effect" in Directives).
+ERROR, IGNORED = "error", "ignored"
+_SEVERITY = (ERROR, IGNORED)
+#: The colour each is shown in: red for what does not take effect as written.
+_STYLE = {ERROR: "error", IGNORED: "error"}
+_STYLES = ("error",)
 
 def value_problems(key: str, values: List[str], *, default: bool) -> List[str]:
     """What is wrong with the files an option's values name, worded."""
@@ -91,30 +89,25 @@ class EffectiveItem(GObject.Object):
         #: The last answer has this option.
         self.present = False
         self.kind = DEFAULT
-        self.set([], None, forced=False, default=True, block_lines=frozenset())
+        self.set([], None, default=True, block_lines=frozenset())
 
-    def set(self, values: List[str], source, *, forced: bool, default: bool,
-            block_lines: frozenset, unused: int = 0, overridden: int = 0,
-            collected: tuple = ()) -> None:
+    def set(self, values: List[str], source, *, default: bool,
+            block_lines: frozenset, unused: int = 0, collected: tuple = (),
+            command_line: bool = False) -> None:
         """Take a new answer; the row showing the item follows. *unused*:
-        lines of the option that an earlier line beats; *overridden*: lines
-        Settings ▸ SSH Options beat; *collected*: ``(line, block)`` of each
-        line of an option OpenSSH collects from every line (IdentityFile,
-        SendEnv...), which has no one source."""
-        told = (tuple(values), source, forced, default, unused, overridden, block_lines,
-                collected)
+        lines of the option that an earlier line beats; *collected*:
+        ``(line, block)`` of each line of an option OpenSSH collects from
+        every line (IdentityFile, SendEnv...), which has no one source."""
+        told = (tuple(values), source, default, unused, block_lines, collected, command_line)
         if told == getattr(self, "_told", None):
             return
         self._told = told
         self.values = "\n".join(values)
-        self.forced = forced
         self.unused = unused
         #: What is wrong with the value: ``(severity, text)``, worst first.
         found = [(ERROR, text) for text in value_problems(self.key, values, default=default)]
         if unused:
             found.append((IGNORED, messages.shadowed_count(unused)))
-        if overridden:
-            found.append((OVERRIDDEN, messages.overridden_count(overridden)))
         found.sort(key=lambda problem: _SEVERITY.index(problem[0]))
         self.problems = [text for _severity, text in found]
         #: The worst problem's severity; "" when there is none.
@@ -124,8 +117,8 @@ class EffectiveItem(GObject.Object):
         self.line = 0
         self.file, self.file_line = "", 0
         self.tooltip = ""
-        if forced:
-            self.source = messages.forced_source()
+        if command_line:
+            self.source = messages.command_line_source()
             self.kind = OTHER
         elif source is None and collected and not default:
             # Every line counts: the first is the one shown, all are listed.
@@ -291,9 +284,7 @@ class _EffectiveCell:
         item = self.item
         if item is None:
             return
-        if item.forced:
-            self.controller.show_forced_setting(item.key)
-        elif item.line:
+        if item.line:
             self.controller.reveal_line(item.line)
         elif item.file:
             self.controller.reveal_source(item.file, item.file_line)
@@ -315,10 +306,7 @@ class _EffectiveCell:
         # it without colour too.
         problems, severity = item.problems, item.severity
         self.warning.set_opacity(1 if problems else 0)
-        self.warning.set_from_icon_name(
-            "settings-symbolic" if severity == OVERRIDDEN      # Settings decide it
-            else "dialog-error-symbolic"
-        )
+        self.warning.set_from_icon_name("dialog-error-symbolic")
         shown = _STYLE.get(severity, "")
         for style in _STYLES:
             on = style == shown
@@ -334,10 +322,8 @@ class _EffectiveCell:
         )
         set_pill(self.problem, text, shown or "error", "\n".join(problems))
         self.label.set_label(item.source)
-        self.source.set_tooltip_text(
-            messages.open_settings_text() if item.forced else item.tooltip or None
-        )
-        reachable = item.forced or bool(item.line) or (
+        self.source.set_tooltip_text(item.tooltip or None)
+        reachable = bool(item.line) or (
             bool(item.file) and self.controller.source_file(item.file) is not None
         )
         # A source that cannot be shown (OpenSSH's default, the system-wide
@@ -349,7 +335,7 @@ class _EffectiveCell:
 
 class EffectiveView(Gtk.Box):
     """*controller* supplies ``reveal_line``, ``reveal_source``,
-    ``source_file``, ``check_host`` and ``show_forced_setting``."""
+    ``source_file`` and ``check_host``."""
 
     def __init__(self, controller) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
@@ -476,8 +462,8 @@ class EffectiveView(Gtk.Box):
     # -- the order OpenSSH reads the configuration in ----------------------------
 
     def _build_order(self) -> Gtk.Widget:
-        """A section under the table, folded until opened: the forced
-        options, every block in file order with whether it applies to the
+        """A section under the table, folded until opened: every block
+        in file order with whether it applies to the
         host, then the system-wide file. Opened, it stays open from one
         answer to the next."""
         box = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
@@ -517,16 +503,6 @@ class EffectiveView(Gtk.Box):
         evaluation = answer.evaluation
         states = {item.line: item.state for item in evaluation.lines}
         matched = set(evaluation.matched_blocks)
-        if evaluation.forced:
-            keys = list(dict.fromkeys(item.key for item in evaluation.forced))
-            # One option: its control; several: the page.
-            key = keys[0] if len(keys) == 1 else ""
-            self._add_order_row(
-                messages.forced_source(),
-                ", ".join(f"{item.key}={item.value}" for item in evaluation.forced),
-                pill(_("First"), "purple"),
-                on_activate=lambda: self.controller.show_forced_setting(key),
-            )
         for index, block in enumerate(answer.blocks):
             header = answer.lines.headers.get(block.uid, 0)
             is_global = block.kind == GLOBAL
@@ -540,7 +516,7 @@ class EffectiveView(Gtk.Box):
             parts = [
                 f"{messages.state_label(state)}: {counts[state]}"
                 for state in (State.APPLIED, State.ACCUMULATED, State.INCLUDE,
-                              State.SHADOWED, State.FORCED)
+                              State.SHADOWED)
                 if counts.get(state)
             ]
             if applies is False:
@@ -822,7 +798,7 @@ class EffectiveView(Gtk.Box):
             elif evaluation.pending_exec:
                 self.note.set_title(_("Waiting for Consent"))
                 self.note.set_description(GLib.markup_escape_text(
-                    messages.pending_exec_text(evaluation, answer.host)
+                    messages.pending_exec_text(evaluation)
                 ))
             else:
                 self.note.set_title(_("OpenSSH Rejects This Configuration"))
@@ -835,10 +811,8 @@ class EffectiveView(Gtk.Box):
         for item in evaluation.values:
             values.setdefault(item.key, []).append(item.value)
         sources = {source.key: source for source in evaluation.sources}
-        forced = {item.key for item in evaluation.forced}
         defaults = set(evaluation.defaults)
         unused: Dict[str, int] = {}
-        overridden: Dict[str, int] = {}
         option_at = {number: uid for uid, number in answer.lines.options.items()}
         keywords = {
             option.uid: canonical_keyword(option.keyword)
@@ -852,11 +826,10 @@ class EffectiveView(Gtk.Box):
         for item in evaluation.lines:
             # Only the block on screen's own lines: a Host * fallback that a
             # host's block beats is how fallbacks work, not a problem.
-            if item.state in (State.SHADOWED, State.FORCED) and item.line in answer.block_lines:
+            if item.state is State.SHADOWED and item.line in answer.block_lines:
                 name = keywords.get(option_at.get(item.line))
                 if name:
-                    tally = unused if item.state is State.SHADOWED else overridden
-                    tally[name] = tally.get(name, 0) + 1
+                    unused[name] = unused.get(name, 0) + 1
             elif item.state is State.ACCUMULATED:
                 uid = option_at.get(item.line)
                 name = keywords.get(uid)
@@ -877,9 +850,10 @@ class EffectiveView(Gtk.Box):
             item.present = present
             if item.present:
                 item.set(
-                    values[key], sources.get(key), forced=key in forced,
+                    values[key], sources.get(key),
                     default=key in defaults, block_lines=answer.block_lines,
-                    unused=unused.get(key, 0), overridden=overridden.get(key, 0),
+                    unused=unused.get(key, 0),
+                    command_line=key in evaluation.command_line,
                     collected=tuple(collected.get(key, ())),
                 )
                 counts[ALL] += 1

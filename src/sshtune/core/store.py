@@ -190,7 +190,7 @@ def _resolve_config_files(
 
     _resolve(root_path, 1, [])
     if unreadable:
-        # The public error never names a path; the daemon log must, or
+        # The public error never names a path; the log must, or
         # "could not be read completely" is undiagnosable.
         for path, reason in unreadable:
             logger.warning(
@@ -199,7 +199,7 @@ def _resolve_config_files(
                 path,
                 reason,
             )
-        # ``details`` stays inside the daemon (the API mapping drops it): it
+        # ``details`` stays in the core (the views do not show it): it
         # lets a startup that cannot read the config name the file instead
         # of failing to start.
         raise CoreError(
@@ -219,11 +219,11 @@ def _compute_revision(
     The per-file identity must depend only on the configuration document,
     never on the process that reads it.  Revisions are persisted (the
     sidecar's ``observed_ssh_revision``, a pending transaction's base/target
-    revisions) and compared across daemon restarts, so anything ambient in
+    revisions) and compared across restarts, so anything ambient in
     this hash makes an unchanged config look changed on the next launch.
     ``os.path.relpath`` resolved against the current working directory did
     exactly that: the same bytes hashed differently depending on where the
-    daemon happened to be started from, which spuriously re-reconciled the
+    process happened to be started from, which spuriously re-reconciled the
     sidecar on every launch and, with a pending intent on disk, turned a
     recoverable ABORT_BASE/FINALIZE_TARGET into an unrecoverable
     ``STALE_INTENT`` that permanently degrades identity state.
@@ -253,7 +253,7 @@ def resolve_config_link(path: Path) -> Path:
 
     OpenSSH reads ``~/.ssh/config`` through any symbolic link, so a config
     managed by Home Manager, GNU Stow or chezmoi is simply that file. The
-    daemon edits it in the same place. A dangling link resolves to its
+    editor edits it in the same place. A dangling link resolves to its
     (missing) target, which then reads as empty and is never writable.
     """
     return Path(os.path.realpath(path))
@@ -337,7 +337,7 @@ def _atomic_write_text(
         raise _store_error("The connection configuration could not be saved") from exc
     if st is not None and stat.S_ISLNK(st.st_mode):
         raise _store_error("Refusing to write through a symbolic link")
-    # A file the daemon cannot replace (a Home Manager link into the
+    # A file sshtune cannot replace (a Home Manager link into the
     # read-only /nix/store, a read-only mount, plain permissions) gets its
     # own code so the frontend can say why instead of "could not be saved".
     if not config_file_writable(requested):

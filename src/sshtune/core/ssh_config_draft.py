@@ -1,23 +1,19 @@
 """Evaluate an unsaved root SSH configuration with OpenSSH itself.
 
-Advanced Configuration shows, for a target host, what OpenSSH would use if
-the draft were saved. The answer has to be the one a launch would get from
-the saved file, so the draft is read in the launch's own context:
+sshtune shows, for a target host, what OpenSSH would use if the draft were
+saved. The answer has to be the one ``ssh`` would get from the saved file,
+so the draft is read in that context:
 
 * **System-wide configuration.** A launch from the user's ``~/.ssh/config``
   passes no ``-F``, and OpenSSH then reads ``/etc/ssh/ssh_config`` after it.
   A draft can only be handed over with ``-F``, which skips that file, so it
   is appended by hand, read last and unconditionally (``Match all`` +
-  ``Include``), exactly as the port-forward launch does for its own
-  rewritten copy. Any other root (Isolated Mode, ``SSHPILOT_SSH_DIR``) is
-  launched with ``-F`` and never sees the system file; neither does its
-  draft.
+  ``Include``). Any other root is read by ``ssh -F <root>``, which never
+  sees the system file; neither does its draft.
 * **Include.** The draft is written unchanged, so its ``Include`` lines are
   OpenSSH's to read. With ``-F``, as with the default file, a relative
   ``Include`` is looked up in ``~/.ssh``: the draft's location does not
   matter.
-* **Settings.** The options Settings ▸ SSH Options force are passed on the
-  command line, ahead of the configuration, as a launch passes them.
 
 Nothing here decides whether a block applies or which value wins: both come
 from ``ssh -G``. Which blocks of the draft apply is asked with a second
@@ -25,9 +21,9 @@ query that plants a ``SendEnv`` marker in each block (OpenSSH collects
 ``SendEnv``, so every block that applies reports its marker). The walk that
 names the line behind each value follows those answers.
 
-``ssh -G`` runs ``Match exec`` commands. A draft that adds one is not
-evaluated until the caller allows that very command: see
-:func:`new_exec_commands`.
+``ssh -G`` runs ``Match exec`` commands. Nothing is evaluated while any
+command the evaluation would run is untrusted, saved ones included: see
+:func:`evaluation_commands` and :mod:`sshtune.core.trust`.
 
 The queries can be slow (DNS canonicalization, a ``Match exec`` command), and
 the window asks again on every edit. An evaluation therefore has one time
@@ -38,6 +34,7 @@ from __future__ import annotations
 
 import os
 import re
+import logging
 import secrets
 import signal
 import subprocess
@@ -98,6 +95,8 @@ _INCLUDE_RE = re.compile(r"^(\s*include)(\s*=\s*|\s+)(.+?)\s*$", re.IGNORECASE)
 _CONFIG_LINE_RE = re.compile(r'^("[^"]*"|[^\s=]+)(?:\s*=\s*|\s+|$)(.*)$', re.DOTALL)
 
 
+logger = logging.getLogger(__name__)
+
 # -- Match exec ---------------------------------------------------------------
 
 #: Match criteria that take no argument; every other one takes exactly one.
@@ -136,13 +135,18 @@ def _match_exec(remainder: str) -> List[str]:
     return commands
 
 
-def exec_commands(text: str, *, follow_includes: bool = False) -> Tuple[str, ...]:
+def exec_commands(
+    text: str, *, follow_includes: bool = False, base_dir: Optional[str] = None
+) -> Tuple[str, ...]:
     """The commands of every ``Match ... exec`` criterion in *text*.
 
     With *follow_includes*, also those in the files its ``Include`` lines
     read (and theirs): a draft that adds an Include brings that file's
-    commands with it.
+    commands with it. Relative ``Include`` paths resolve in *base_dir*:
+    ``~/.ssh`` for a user configuration (the default), the file's own
+    folder for the system-wide one.
     """
+    include_base = base_dir or str(openssh_user_dir())
     commands: List[str] = []
     seen: Set[str] = set()
 
@@ -157,7 +161,7 @@ def exec_commands(text: str, *, follow_includes: bool = False) -> Tuple[str, ...
             if keyword == "match":
                 commands.extend(_match_exec(remainder))
             elif keyword == "include" and follow_includes and depth < _INCLUDE_DEPTH:
-                for path in _include_children(str(openssh_user_dir()), f"Include {remainder}"):
+                for path in _include_children(include_base, f"Include {remainder}"):
                     path = os.path.abspath(path)
                     if path in seen:
                         continue
@@ -172,24 +176,51 @@ def exec_commands(text: str, *, follow_includes: bool = False) -> Tuple[str, ...
     return tuple(commands)
 
 
-def new_exec_commands(
-    draft_text: str, saved_text: str, allowed: Sequence[str] = ()
-) -> Tuple[str, ...]:
-    """``Match exec`` commands the draft has, the saved file has not, and
-    the user has not agreed to.
+def _read_exact(path: str) -> str:
+    try:
+        with open(path, encoding="utf-8", newline="") as handle:
+            return handle.read()
+    except (OSError, UnicodeError):
+        return ""
 
-    The saved configuration's commands already run on every connection;
-    evaluating them is nothing new. A command that only the draft holds may
-    be half typed, and must not run because a key was pressed. Agreement is
-    to one command, word for word: a command edited afterwards, or another
-    new one, is pending again.
+
+def evaluation_commands(text: str, context: "DraftContext") -> Tuple[str, ...]:
+    """Every ``Match exec`` command OpenSSH may run to evaluate the draft
+    *text* in *context*: the draft's own and its includes', the root's and
+    its includes' when the draft is of another file, and the system-wide
+    file's when a launch reads it.
+
+    It errs on the side of asking: a command that would not run after all
+    (an include the draft no longer reaches) is still listed. Missing one
+    would run a command nobody agreed to.
     """
-    known = set(exec_commands(saved_text, follow_includes=True)) | set(allowed)
-    found: List[str] = []
-    for command in exec_commands(draft_text, follow_includes=True):
-        if command not in known and command not in found:
-            found.append(command)
-    return tuple(found)
+    found: List[str] = list(exec_commands(text, follow_includes=True))
+    if context.target_path is not None:
+        found.extend(exec_commands(_read_exact(context.root_path), follow_includes=True))
+    system = context.system_config
+    if system:
+        found.extend(exec_commands(
+            _read_exact(system), follow_includes=True,
+            base_dir=os.path.dirname(os.path.abspath(system)),
+        ))
+    unique: List[str] = []
+    for command in found:
+        if command not in unique:
+            unique.append(command)
+    return tuple(unique)
+
+
+def untrusted_commands(
+    text: str, context: "DraftContext", trusted: Sequence[str] = ()
+) -> Tuple[str, ...]:
+    """The commands of :func:`evaluation_commands` not in *trusted*.
+
+    Trust is to a command word for word, saved commands included: a file
+    sshtune opens has not been checked by anyone, so what it would run is
+    asked about like a command just typed. An edited command is a new one.
+    """
+    allowed = set(trusted)
+    return tuple(c for c in evaluation_commands(text, context) if c not in allowed)
 
 
 # -- the launch context -------------------------------------------------------
@@ -199,9 +230,6 @@ class DraftContext:
     """How a launch would read the root configuration at *root_path*."""
 
     root_path: str
-    isolated: bool = False
-    #: Settings' forced options, as ``-o Keyword=value`` pairs.
-    overrides: Tuple[str, ...] = ()
     #: The file the draft stands for, when it is not the root: one the root
     #: reads through ``Include``. The caller has checked that it is.
     target_path: Optional[str] = None
@@ -213,38 +241,9 @@ class DraftContext:
         It is read only when the launch passes no ``-F``: the same test the
         launch itself makes (:func:`launch_config_file`).
         """
-        if self.isolated:
-            return None
         if launch_config_file(self.root_path) is not None:
             return None
         return openssh_system_config()
-
-
-def _option_pairs(overrides: Sequence[str]) -> List[str]:
-    """The ``Keyword=value`` of each ``-o Keyword=value`` in *overrides*
-    (``ssh`` arguments passed ahead of the configuration)."""
-    pairs: List[str] = []
-    items = list(overrides)
-    for index, item in enumerate(items):
-        if item == "-o" and index + 1 < len(items):
-            pairs.append(items[index + 1])
-        elif item.startswith("-o") and len(item) > 2:
-            pairs.append(item[2:])
-    return pairs
-
-
-def _override_args(overrides: Sequence[str]) -> List[str]:
-    """The ``-o`` options of *overrides*. sshtune forces none of its own;
-    the parameter stays until the M1 clean-up removes it."""
-    return [part for pair in _option_pairs(overrides) for part in ("-o", pair)]
-
-
-def _forced(overrides: Sequence[str]) -> Dict[str, str]:
-    forced: Dict[str, str] = {}
-    for pair in _option_pairs(overrides):
-        key, _sep, value = pair.partition("=")
-        forced.setdefault(key.strip().lower(), value.strip())
-    return forced
 
 
 def _write_private(path: str, text: str) -> None:
@@ -472,14 +471,13 @@ def _query(
     host: str,
     run: Optional[_Run] = None,
     *,
-    overrides: Sequence[str] = (),
     user: Optional[str] = None,
     port: Optional[int] = None,
 ) -> Tuple[Dict[str, List[str]], List[Tuple[str, str]], str]:
     """``ssh -G``: ``(values by keyword, ordered pairs, stderr on failure)``."""
     run = run or _Run()
     run.check()
-    command = ["ssh", "-F", config_file, *_override_args(overrides)]
+    command = ["ssh", "-F", config_file]
     if user:
         command.extend(["-l", user])
     if port is not None:
@@ -596,29 +594,33 @@ def _effective_map(values: Dict[str, List[str]]) -> Dict[str, object]:
 def evaluate_draft(
     request: EvaluateSshConfigDraftRequest,
     context: DraftContext,
-    saved_text: str = "",
+    trusted: Sequence[str] = (),
     cancelled: Optional[Callable[[], bool]] = None,
 ) -> SshConfigDraftEvaluation:
     """Resolve ``request.host`` from the draft as a launch would.
+
+    Nothing runs while the evaluation would run a ``Match exec`` command
+    that is neither in *trusted* nor in ``request.allowed_exec``: the answer
+    lists those commands (``pending_exec``) instead.
 
     Raises :class:`DraftEvaluationCancelled` when *cancelled* turns true
     while OpenSSH is being asked.
     """
     run = _Run(cancelled)
     system = context.system_config
-    base = dict(system_config=system or "", isolated=bool(context.isolated))
-    forced = _forced(context.overrides)
-    forced_values = tuple(SshConfigDraftValue(key, value) for key, value in forced.items())
+    base = dict(system_config=system or "")
     host = _safe_host_identifier(request.host)
     if not host:
         return SshConfigDraftEvaluation(
             errors=(SshConfigDraftError("", 0, "invalid host name"),),
-            forced=forced_values, **base,
+            **base,
         )
-    pending = new_exec_commands(request.text, saved_text, request.allowed_exec)
+    commands = evaluation_commands(request.text, context)
+    allowed = set(trusted) | set(request.allowed_exec)
+    pending = tuple(command for command in commands if command not in allowed)
     if pending:
         return SshConfigDraftEvaluation(
-            pending_exec=pending, forced=forced_values, **base
+            pending_exec=pending, **base
         )
 
     # A file still open on Windows (a Match exec command that outlived ssh)
@@ -636,7 +638,7 @@ def evaluate_draft(
         system_copy = _system_copy(system, directory) if system else None
         context_files = {os.path.abspath(system_copy): system} if system_copy else {}
         draft_file = os.path.join(directory, "config")
-        query_args = dict(overrides=context.overrides, user=request.user, port=request.port)
+        query_args = dict(user=request.user, port=request.port)
         token = secrets.token_hex(6).upper()
         probed_text, markers = _with_probes(request.text, token)
 
@@ -672,7 +674,7 @@ def evaluate_draft(
                     errors=(SshConfigDraftError(
                         "", 0, "the SSH configuration does not read this file"
                     ),),
-                    forced=forced_values, **base,
+                    **base,
                 )
             context_files.update(real_of)
             context_files.update(probed_real)
@@ -680,12 +682,20 @@ def evaluate_draft(
             answers_for = target_copy
         _write_private(draft_file, _launch_text(launch_text, system_copy))
 
-        # The two questions about the draft do not depend on each other:
-        # they are asked at the same time. (A Match exec command therefore
-        # runs twice at once, as it runs once per connection anyway.)
+        # The two questions about the draft do not depend on each other and
+        # are asked at the same time, unless the configuration runs
+        # commands: then one after the other, so that a command never runs
+        # twice at once.
         probe_answer: List[tuple] = []
         probe_thread = None
-        if markers:
+        if markers and commands:
+            probe_file = os.path.join(directory, "probe")
+            _write_private(probe_file, _launch_text(probed_launch, system_copy))
+            try:
+                probe_answer.append(_query(probe_file, host, run, **query_args))
+            except DraftEvaluationCancelled:
+                raise
+        elif markers:
             probe_file = os.path.join(directory, "probe")
             _write_private(probe_file, _launch_text(probed_launch, system_copy))
 
@@ -707,7 +717,7 @@ def evaluate_draft(
         if stderr:
             return SshConfigDraftEvaluation(
                 errors=_errors(stderr, answers_for, context_files),
-                forced=forced_values, **base,
+                **base,
             )
         run.check()
         if markers and (not probe_answer or probe_answer[0][2]):
@@ -717,7 +727,7 @@ def evaluate_draft(
             reason = probe_answer[0][2] if probe_answer else "ssh -G did not answer"
             return SshConfigDraftEvaluation(
                 errors=(SshConfigDraftError("", 0, reason),),
-                forced=forced_values, **base,
+                **base,
             )
         matched: Set[int] = set()
         read = target is None
@@ -731,19 +741,26 @@ def evaluate_draft(
 
         defaults_values = _builtin_defaults(host, run)
         if target is None:
-            lines, sources, includes = _walk(
-                request.text, host, matched, forced, _effective_map(values), system,
+            lines, sources, includes, complete = _walk(
+                request.text, host, matched, _effective_map(values), system,
             )
         else:
-            lines, sources, includes = _walk_included(
-                request.text, host, matched if read else None, forced,
+            lines, sources, includes, complete = _walk_included(
+                request.text, host, matched if read else None,
                 _effective_map(values), draft_file, target_copy, context_files,
             )
 
+    # ssh -l / -p beat every line of the configuration: those values come
+    # from the command line, and the lines that set them have no effect.
+    command_line = tuple(key for key, given in (
+        ("user", request.user), ("port", request.port),
+    ) if given is not None)
+    if command_line:
+        lines, sources = _command_line_wins(request.text, lines, sources, command_line)
     defaults = tuple(sorted(
         key for key, entries in values.items()
         if key not in {source.key for source in sources}
-        and key not in forced
+        and key not in command_line
         and defaults_values.get(key) == entries
     ))
     return SshConfigDraftEvaluation(
@@ -753,16 +770,40 @@ def evaluate_draft(
         lines=lines,
         sources=sources,
         includes=includes,
-        forced=forced_values,
+        sources_complete=complete,
+        command_line=command_line,
         **base,
     )
+
+
+def _command_line_wins(
+    text: str,
+    lines: Tuple[SshConfigDraftLine, ...],
+    sources: Tuple[SshConfigDraftSource, ...],
+    keys: Sequence[str],
+) -> Tuple[Tuple[SshConfigDraftLine, ...], Tuple[SshConfigDraftSource, ...]]:
+    """*lines* and *sources* once the command line sets *keys*: no line
+    is their source, and a line that would have supplied one has no effect
+    (decided by no line: ``decided_line`` 0)."""
+    wanted = set(keys)
+    keyword_at = {
+        item.line: canonical_keyword(item.keyword)
+        for block in scan_blocks(text) for item in block.lines
+    }
+    changed = tuple(
+        SshConfigDraftLine(item.line, SshConfigDraftLineState.SHADOWED)
+        if item.state is SshConfigDraftLineState.APPLIED
+        and keyword_at.get(item.line) in wanted
+        else item
+        for item in lines
+    )
+    return changed, tuple(source for source in sources if source.key not in wanted)
 
 
 def _walk_included(
     draft_text: str,
     host: str,
     matched: Optional[Set[int]],
-    forced: Dict[str, str],
     effective: Dict[str, object],
     root_copy: str,
     target_copy: str,
@@ -771,6 +812,7 @@ def _walk_included(
     Tuple[SshConfigDraftLine, ...],
     Tuple[SshConfigDraftSource, ...],
     Tuple[SshConfigDraftInclude, ...],
+    bool,
 ]:
     """:func:`_walk` for the draft of an included file.
 
@@ -783,15 +825,17 @@ def _walk_included(
     ``None`` when the root does not read the file for this host at all.
     """
     winners: Dict[str, SshConfigDraftSource] = {}
-    forced_slots = {_slot(canonical_keyword(key)) for key in forced}
     own = os.path.abspath(target_copy)
+    complete = True
     try:
         entries = earlier_directives(host, root_copy, effective, _whole=True)
     except Exception:
+        logger.warning("Sources of the configuration could not be worked out", exc_info=True)
         entries = []
+        complete = False
     for entry in entries:
         setting = canonical_keyword(str(entry["key"]))
-        if _slot(setting) in winners or _slot(setting) in forced_slots:
+        if _slot(setting) in winners:
             continue
         path = os.path.abspath(str(entry["file"]))
         winners[_slot(setting)] = SshConfigDraftSource(
@@ -821,9 +865,6 @@ def _walk_included(
                 lines.append(SshConfigDraftLine(item.line, SshConfigDraftLineState.ACCUMULATED))
                 continue
             setting = canonical_keyword(item.keyword)
-            if _slot(setting) in forced_slots:
-                lines.append(SshConfigDraftLine(item.line, SshConfigDraftLineState.FORCED))
-                continue
             winner = winners.get(_slot(setting))
             if winner is None or (not winner.file and winner.line == item.line):
                 lines.append(SshConfigDraftLine(item.line, SshConfigDraftLineState.APPLIED))
@@ -834,20 +875,20 @@ def _walk_included(
                     decided_line=winner.line,
                     decided_block=winner.block,
                 ))
-    return tuple(lines), tuple(winners.values()), tuple(includes)
+    return tuple(lines), tuple(winners.values()), tuple(includes), complete
 
 
 def _walk(
     draft_text: str,
     host: str,
     matched: Set[int],
-    forced: Dict[str, str],
     effective: Dict[str, object],
     system: Optional[str],
 ) -> Tuple[
     Tuple[SshConfigDraftLine, ...],
     Tuple[SshConfigDraftSource, ...],
     Tuple[SshConfigDraftInclude, ...],
+    bool,
 ]:
     """Name the line behind each option, in the order OpenSSH reads.
 
@@ -860,19 +901,21 @@ def _walk(
     # Keyed by slot: ProxyJump and ProxyCommand compete for one, so the
     # first of the two decides and the other is not used.
     winners: Dict[str, SshConfigDraftSource] = {}
-    forced_slots = {_slot(canonical_keyword(key)) for key in forced}
     lines: List[SshConfigDraftLine] = []
     includes: List[SshConfigDraftInclude] = []
     include_base = str(openssh_user_dir())
+    complete = [True]
 
     def take_file(path: str) -> None:
         try:
             entries = earlier_directives(host, path, effective, _whole=True)
         except Exception:
+            logger.warning("Sources in %s could not be worked out", path, exc_info=True)
             entries = []
+            complete[0] = False
         for entry in entries:
             setting = canonical_keyword(str(entry["key"]))
-            if _slot(setting) in winners or _slot(setting) in forced_slots:
+            if _slot(setting) in winners:
                 continue
             winners[_slot(setting)] = SshConfigDraftSource(
                 key=setting,
@@ -903,9 +946,6 @@ def _walk(
                 lines.append(SshConfigDraftLine(item.line, SshConfigDraftLineState.ACCUMULATED))
                 continue
             setting = canonical_keyword(item.keyword)
-            if _slot(setting) in forced_slots:
-                lines.append(SshConfigDraftLine(item.line, SshConfigDraftLineState.FORCED))
-                continue
             winner = winners.get(_slot(setting))
             if winner is None:
                 winners[_slot(setting)] = SshConfigDraftSource(setting, "", item.line, header)
@@ -919,7 +959,7 @@ def _walk(
                 ))
     if system:
         take_file(system)
-    return tuple(lines), tuple(winners.values()), tuple(includes)
+    return tuple(lines), tuple(winners.values()), tuple(includes), complete[0]
 
 
 # -- the host's own lines in a rendered file ---------------------------------

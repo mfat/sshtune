@@ -1,17 +1,18 @@
-"""The editor's backend, in-process: the three calls SSH Pilot's daemon
-answered (read a file, save a file, evaluate a draft), on one root.
+"""The editor's backend, in-process: read a file, save a file, evaluate a
+draft, and the trust given to the configuration's commands, for one root.
 
-The window calls these from worker threads. As the daemon did, a newer
+The window calls these from worker threads. A newer
 evaluation supersedes an older one still running: the older one's
 ``ssh`` is stopped and it raises ``OPERATION_CANCELLED``.
 """
 from __future__ import annotations
 
 import threading
-from typing import Optional
+from typing import Optional, Sequence, Tuple
 
 from .core.ssh_config_draft import DraftContext, DraftEvaluationCancelled, evaluate_draft
 from .core.store import ConfigStore
+from .core.trust import TrustStore
 from .errors import ErrorCode, SshtuneError
 from .models import (
     EvaluateSshConfigDraftRequest,
@@ -22,8 +23,9 @@ from .models import (
 
 
 class LocalBackend:
-    def __init__(self, root_path) -> None:
+    def __init__(self, root_path, trust: Optional[TrustStore] = None) -> None:
         self.store = ConfigStore(root_path)
+        self.trust = trust if trust is not None else TrustStore()
         self._lock = threading.Lock()
         self._generation = 0
 
@@ -43,24 +45,28 @@ class LocalBackend:
         with self._lock:
             self._generation += 1
             mine = self._generation
-        target_path: Optional[str] = None
-        if request.file:
-            target_path = str(self.store.config_file(request.file))
-        try:
-            saved_text = self.store.get_text(request.file).text
-        except SshtuneError:
-            saved_text = ""
-        # M1: a saved file is not yet trusted (docs/architecture.md, P0);
-        # until per-root trust exists, saved Match exec commands are treated
-        # as SSH Pilot treats them.
-        context = DraftContext(
-            root_path=str(self.store.root_path), isolated=False, target_path=target_path
-        )
         try:
             return evaluate_draft(
-                request, context, saved_text, lambda: self._generation != mine
+                request, self.context(request.file), self.trusted_commands(),
+                lambda: self._generation != mine,
             )
         except DraftEvaluationCancelled:
             raise SshtuneError(
                 ErrorCode.OPERATION_CANCELLED, "The draft evaluation was superseded"
             ) from None
+
+    def context(self, file: str = "") -> DraftContext:
+        """How OpenSSH reads the configuration when *file* (empty: the
+        root) is the one being edited."""
+        target = str(self.store.config_file(file)) if file else None
+        return DraftContext(root_path=str(self.store.root_path), target_path=target)
+
+    def trusted_commands(self) -> Tuple[str, ...]:
+        return self.trust.trusted(self.store.root_path)
+
+    def trust_commands(self, commands: Sequence[str]) -> None:
+        """Allow *commands*, word for word, for this configuration."""
+        self.trust.trust(self.store.root_path, commands)
+
+    def forget_trust(self) -> None:
+        self.trust.forget(self.store.root_path)

@@ -1,10 +1,6 @@
-"""Canonical GTK-free OpenSSH configuration resolution for the daemon core.
-
-This module owns Include discovery, ``ssh -G`` execution, repeated-option
-parsing, and authored/effective comparison.  The legacy top-level
-``ssh_config_utils`` module is only a compatibility facade for these read
-helpers plus its unrelated atomic editor/validation helpers.
-"""
+"""GTK-free reading of OpenSSH configuration: Include discovery, which
+file a launch reads, OpenSSH's error messages, and the walk that names the
+line behind a value (:func:`earlier_directives`)."""
 
 from __future__ import annotations
 
@@ -15,13 +11,8 @@ import logging
 import os
 import re
 import socket
-import subprocess
-import tempfile
-from collections import Counter
 from dataclasses import dataclass
-from typing import Dict, FrozenSet, Iterable, List, Optional, Sequence, Set, Union
-
-from ..platform.process import hidden_console_kwargs
+from typing import Dict, FrozenSet, List, Optional, Sequence, Set, Union
 
 from ..platform.paths import (
     direct_f_workaround_for_unmapped_user_ssh_config,
@@ -107,7 +98,7 @@ def discover_ssh_config_paths(
     """Resolve the Include graph and retain parents for future glob matches.
 
     A relative ``Include`` is resolved where the app looks for it (see
-    :func:`sshpilot.platform.paths.include_base_dir`). With *as_openssh* it is
+    :func:`sshtune.platform.paths.include_base_dir`). With *as_openssh* it is
     resolved where OpenSSH looks, ``~/.ssh``, wherever the root file lives.
     """
     resolved: List[str] = []
@@ -282,11 +273,6 @@ def resolve_ssh_config_files(main_path: str, *, max_depth: int = 32) -> List[str
     return list(discover_ssh_config_paths(main_path, max_depth=max_depth).files)
 
 
-def _resolve_ssh_config_files(main_path: str, *, max_depth: int = 32) -> List[str]:
-    """Private compatibility name used by older core tests."""
-    return resolve_ssh_config_files(main_path, max_depth=max_depth)
-
-
 def _safe_host_identifier(host: str) -> str:
     value = (host or "").strip()
     if not value or "\x00" in value or value.startswith("-"):
@@ -366,110 +352,6 @@ class ConfigScanCache:
         return self._includes[key]
 
 
-def collect_host_block_lines(
-    host_identifier: str,
-    ssh_config_path: Optional[str] = None,
-    *,
-    cache: Optional["ConfigScanCache"] = None,
-) -> List[str]:
-    host_identifier = _safe_host_identifier(host_identifier)
-    if not host_identifier:
-        return []
-    config_path = ssh_config_path or os.path.expanduser("~/.ssh/config")
-    if cache is not None:
-        files = cache.config_files(config_path)
-    else:
-        try:
-            files = resolve_ssh_config_files(config_path)
-        except Exception:
-            files = [config_path]
-    combined: List[str] = []
-    for path in files:
-        if cache is not None:
-            if not path:
-                continue
-            for block in cache.host_blocks(path, host_identifier):
-                combined.extend(line.rstrip("\r\n") for line in block.lines)
-            continue
-        else:
-            try:
-                if not path or not os.path.exists(path):
-                    continue
-                document = SSHConfigDocument.parse_file(path)
-            except (OSError, UnicodeDecodeError):
-                continue
-        for block in document.host_blocks(host_identifier):
-            combined.extend(line.rstrip("\r\n") for line in block.lines)
-    return combined
-
-
-def get_effective_ssh_config(
-    host: str,
-    config_file: Optional[str] = None,
-    *,
-    user: Optional[str] = None,
-    port: Optional[int] = None,
-    proxy_jump: Optional[str] = None,
-    overrides: Optional[Sequence[str]] = None,
-) -> Dict[str, Union[str, List[str]]]:
-    """Resolve *host* through OpenSSH without allowing option confusion.
-
-    *overrides* is the composed Settings ▸ SSH Options fragment
-    (``ssh.ssh_overrides``). A launch puts it ahead of the connection's own
-    options, so a query that wants what the launch will really use (which
-    account, which port, which jump host) has to pass it too. Only its
-    ``-o Keyword=value`` pairs are used.
-    """
-    host = _safe_host_identifier(host)
-    if not host:
-        return {}
-    command = ["ssh"]
-    if config_file:
-        expanded = os.path.abspath(os.path.expanduser(os.path.expandvars(config_file)))
-        if not os.path.isfile(expanded):
-            logger.warning("Requested SSH config override %s does not exist", expanded)
-            return {}
-        command.extend(["-F", expanded])
-    if overrides:
-        from .ssh_config_draft import _override_args
-
-        command.extend(_override_args(overrides))
-    if user:
-        command.extend(["-o", f"User={user}"])
-    if port is not None:
-        command.extend(["-p", str(port)])
-    if proxy_jump:
-        command.extend(["-o", f"ProxyJump={proxy_jump}"])
-    command.extend(["-G", host])
-    try:
-        result = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=10,
-            **hidden_console_kwargs(),
-        )
-    except Exception:
-        return {}
-    config: Dict[str, Union[str, List[str]]] = {}
-    for raw_line in result.stdout.splitlines():
-        line = raw_line.strip()
-        if not line:
-            continue
-        key, _, value = line.partition(" ")
-        key = key.lower()
-        value = value.strip()
-        previous = config.get(key)
-        if previous is None:
-            config[key] = value
-        elif isinstance(previous, list):
-            previous.append(value)
-        else:
-            config[key] = [previous, value]
-    return config
-
-
 #: The probe name: OpenSSH parses every line of every file it reads whatever
 #: host is asked about, so no saved host has to be involved.
 _SYNTAX_PROBE_HOST = "sshtune-config-check"
@@ -504,185 +386,6 @@ def parse_openssh_config_errors(stderr: str) -> List[Dict[str, object]]:
             {"file": path, "line": line, "diagnostic": match.group("text").strip()}
         )
     return found
-
-
-def openssh_config_errors(config_file: Optional[str] = None) -> List[Dict[str, object]]:
-    """Lines that make OpenSSH refuse the configuration a launch reads.
-
-    OpenSSH stops at a line it cannot parse, in any block of any file it
-    reads, and then connects to nothing. *config_file* is the file a launch
-    names with ``-F`` (None for the user's own configuration, when OpenSSH
-    also reads the system-wide one). Empty when OpenSSH accepts the
-    configuration, and when it could not be asked.
-    """
-    command = ["ssh"]
-    if config_file:
-        expanded = os.path.abspath(os.path.expanduser(os.path.expandvars(config_file)))
-        if not os.path.isfile(expanded):
-            return []
-        command.extend(["-F", expanded])
-    command.extend(["-G", _SYNTAX_PROBE_HOST])
-    try:
-        result = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            timeout=10,
-            stdin=subprocess.DEVNULL,
-            **hidden_console_kwargs(),
-        )
-    except Exception:
-        return []
-    if result.returncode == 0:
-        return []
-    return parse_openssh_config_errors(result.stderr)
-
-
-def _effective_config_lines(config: Dict[str, Union[str, List[str]]]) -> List[str]:
-    lines: List[str] = []
-    for key in sorted(config):
-        values = config[key]
-        if isinstance(values, list):
-            lines.extend(f"{key} {value}" for value in values)
-        else:
-            lines.append(f"{key} {values}")
-    return lines
-
-
-def _authored_directives(block_text: str) -> Set[str]:
-    names: Set[str] = set()
-    for raw_line in split_config_lines(block_text):
-        line = raw_line.strip()
-        if not line or line.startswith("#"):
-            continue
-        token = re.split(r"[\s=]", line, maxsplit=1)[0].lower()
-        if token not in {"host", "match"}:
-            names.add(token)
-    return names
-
-
-def diff_effective_config(
-    host: str,
-    config_file: Optional[str],
-    own_block_text: str,
-    *,
-    include_system_defaults_in_display: Optional[bool] = None,
-    overrides: Optional[Sequence[str]] = None,
-) -> Optional[Dict[str, object]]:
-    """Compare an authored block against the daemon-selected OpenSSH config.
-
-    ``config_file`` anchors both sides of the *diff* (own vs. full) to a
-    specific root, e.g. the daemon-selected SSH root, so accumulated globals
-    from an unrelated file never leak in as spurious changes. Whether the
-    *displayed* full side additionally reflects system-wide config
-    (``/etc/ssh/ssh_config``) is controlled separately by
-    ``include_system_defaults_in_display`` (defaults to ``config_file is
-    None`` for callers that don't care) — real ``ssh -G`` invocations made
-    without ``-F`` pick up the system-wide config, so the display should
-    match that whenever the app itself launches sessions without ``-F``.
-
-    *overrides* is what a launch sends ahead of the connection's own options
-    (Settings ▸ SSH Options). It is applied to the effective sides only, never
-    to the authored block, so an option forced there shows up as a difference
-    from what the Host block says.
-    """
-    if not _safe_host_identifier(host):
-        return None
-    if include_system_defaults_in_display is None:
-        include_system_defaults_in_display = config_file is None
-    fd, temporary_path = tempfile.mkstemp(prefix=".sshtune-own-", suffix=".conf")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(own_block_text)
-        own = get_effective_ssh_config(host, config_file=temporary_path)
-        if config_file is None:
-            config_file = os.path.expanduser("~/.ssh/config")
-        compare_file = config_file if os.path.isfile(config_file) else temporary_path
-        full = get_effective_ssh_config(
-            host, config_file=compare_file, overrides=overrides
-        )
-        display = (
-            get_effective_ssh_config(host, overrides=overrides)
-            if include_system_defaults_in_display
-            else full
-        )
-    finally:
-        try:
-            os.unlink(temporary_path)
-        except OSError:
-            pass
-    if not own or not full:
-        return None
-    display = display or full
-
-    def expand_paths(config):
-        result = {}
-        for key, value in config.items():
-            if key not in _PATH_DIRECTIVES:
-                result[key] = value
-            elif isinstance(value, list):
-                result[key] = [os.path.expanduser(item) for item in value]
-            elif isinstance(value, str):
-                result[key] = os.path.expanduser(value)
-            else:
-                result[key] = value
-        return result
-
-    full, own, display = map(expand_paths, (full, own, display))
-
-    def as_list(value) -> List[str]:
-        if value is None:
-            return []
-        return list(value) if isinstance(value, list) else [value]
-
-    authored = _authored_directives(own_block_text)
-    changes: List[Dict[str, object]] = []
-    for key in sorted(set(full) | set(own)):
-        own_values = as_list(own.get(key))
-        full_values = as_list(full.get(key))
-        if own_values == full_values:
-            continue
-        if key not in authored:
-            changes.append(
-                {
-                    "key": key,
-                    "own": [],
-                    "effective": full_values,
-                    "added": full_values,
-                    "removed": [],
-                    "kind": "added",
-                }
-            )
-            continue
-        own_counts = Counter(own_values)
-        full_counts = Counter(full_values)
-        added = list((full_counts - own_counts).elements())
-        removed = list((own_counts - full_counts).elements())
-        kind = (
-            "overridden"
-            if added and removed
-            else "added"
-            if added
-            else "removed"
-            if removed
-            else "overridden"
-        )
-        changes.append(
-            {
-                "key": key,
-                "own": own_values,
-                "effective": full_values,
-                "added": added,
-                "removed": removed,
-                "kind": kind,
-            }
-        )
-    return {
-        "has_diff": bool(changes),
-        "changes": changes,
-        "own": _effective_config_lines(own),
-        "full": _effective_config_lines(display),
-    }
 
 
 # ---------------------------------------------------------------------------
@@ -984,103 +687,7 @@ def earlier_directives(
     return [found[key] for key in sorted(found)]
 
 
-def configured_directives(
-    host: str,
-    root_path: str,
-    effective: Optional[Dict[str, Union[str, List[str]]]] = None,
-    *,
-    _undecided: Optional[Set[str]] = None,
-) -> Dict[str, Dict[str, object]]:
-    """The first line of the configuration that sets each option for *host*.
-
-    Like :func:`earlier_directives`, over the whole file: the host's own
-    block and everything after it count too. This is the only way to tell an
-    option the configuration sets to its default from one it does not set at
-    all -- ``ssh -G`` prints both the same (``serveraliveinterval 0``).
-    Options OpenSSH accumulates are not reported.
-
-    A line in a ``Match`` block this walk cannot judge (``exec``, ``host``,
-    ``user``, ...) is believed when ``ssh -G`` shows its value, and its key is
-    added to *_undecided*: for a default value that evidence proves nothing.
-    :func:`launch_configured_directives` settles those keys with OpenSSH.
-    """
-    return {
-        str(item["key"]): item
-        for item in earlier_directives(
-            host, root_path, effective, _whole=True, _undecided=_undecided
-        )
-    }
-
-
 _YES_NO_LIKE = frozenset({"yes", "no", "ask", "confirm", "none"})
-
-
-def normalized_directive_value(keyword: str, value: str) -> str:
-    """*value* in the form two spellings of one setting share.
-
-    Host names and yes/no-like words are case-insensitive to OpenSSH, and a
-    jump list may be separated by commas or blanks. Anything else is compared
-    as written.
-    """
-    value = str(value).strip()
-    if keyword.lower() == "proxyjump":
-        return ",".join(part for part in re.split(r"[\s,]+", value) if part)
-    if keyword.lower() == "hostname" or value.lower() in _YES_NO_LIKE:
-        return value.lower()
-    return value
-
-
-def own_block_values(own_lines: Sequence[str]) -> Dict[str, str]:
-    """The first value each option gets in a host's own block lines.
-
-    *own_lines* is what :func:`collect_host_block_lines` returns: the
-    ``Host`` header lines are skipped, and so are the options OpenSSH
-    collects, since an earlier block cannot take those away.
-    """
-    values: Dict[str, str] = {}
-    for raw_line in own_lines:
-        line = str(raw_line).strip()
-        if not line or line.startswith("#"):
-            continue
-        keyword, remainder = _split_keyword(line)
-        if keyword in {"host", "match"} or keyword in ACCUMULATING_DIRECTIVES:
-            continue
-        value = _unquoted(remainder)
-        if keyword and value and keyword not in values:
-            values[keyword] = value
-    return values
-
-
-def losing_directives(
-    host: str,
-    root_path: str,
-    own_lines: Sequence[str],
-    *,
-    cache: Optional[ConfigScanCache] = None,
-) -> List[Dict[str, object]]:
-    """Options the host's own block sets but an earlier block decides.
-
-    One entry per option, as :func:`earlier_directives` reports it plus
-    ``own``, the value the host's block gives that is never used. Equal
-    values are not a loss. No ``ssh -G`` is run: a ``Match`` block whose
-    criteria cannot be judged from the file is left out, so every entry is
-    certain.
-    """
-    own = own_block_values(own_lines)
-    if not own:
-        return []
-    found = []
-    for item in earlier_directives(host, root_path, cache=cache):
-        key = str(item["key"])
-        mine = own.get(key)
-        if mine is None:
-            continue
-        if normalized_directive_value(key, mine) == normalized_directive_value(
-            key, str(item["value"])
-        ):
-            continue
-        found.append(dict(item, own=mine))
-    return found
 
 
 #: A value no one configures, per option :func:`launch_configured_directives`
@@ -1090,116 +697,6 @@ _UNSET_PROBE_SENTINELS = {
     "serveraliveinterval": "86399",
     "serveralivecountmax": "86399",
 }
-
-
-def launch_configured_directives(
-    host: str,
-    launch_file: Optional[str],
-    effective: Optional[Dict[str, Union[str, List[str]]]] = None,
-) -> Dict[str, Dict[str, object]]:
-    """What the files a launch makes OpenSSH read set for *host*.
-
-    *launch_file* is the ``-F`` file of the launch (see
-    :func:`launch_config_file`); ``None`` means no ``-F``, so OpenSSH reads
-    ``~/.ssh/config`` and then the system-wide file.
-
-    A key only an undecided ``Match`` block sets, with the value ``ssh -G``
-    shows anyway, is put to OpenSSH: the host is resolved through a wrapper
-    that includes those files and then sets a sentinel. OpenSSH keeps the
-    first value it obtains, so the sentinel comes out exactly when no line of
-    the configuration applied -- whatever ``Match exec`` or ``Match host``
-    decided. This costs one more ``ssh -G`` (which runs ``Match exec``
-    commands again), so it runs only for such a key.
-    """
-    from ..platform.paths import openssh_user_dir
-
-    files = [launch_file] if launch_file else [
-        str(openssh_user_dir() / "config"), openssh_system_config(),
-    ]
-    files = [os.path.abspath(os.path.expanduser(str(f))) for f in files if f]
-    found: Dict[str, Dict[str, object]] = {}
-    undecided: Set[str] = set()
-    for path in files:
-        for key, item in configured_directives(
-            host, path, effective, _undecided=undecided
-        ).items():
-            found.setdefault(key, item)
-    ask = sorted(key for key in undecided if key in found and key in _UNSET_PROBE_SENTINELS)
-    if ask:
-        for key in _keys_openssh_leaves_unset(host, files, ask):
-            found.pop(key, None)
-    return found
-
-
-def _keys_openssh_leaves_unset(
-    host: str, files: Sequence[str], keys: Sequence[str]
-) -> List[str]:
-    """Which of *keys* no line of *files* sets for *host*, as OpenSSH decides.
-
-    The wrapper is read with ``-F``, so OpenSSH resolves a relative
-    ``Include`` in it under ``~/.ssh`` -- as it does for the user's own
-    configuration. On any failure nothing is reported unset, which keeps the
-    walk's answer.
-    """
-    lines = [f'Include "{path}"' for path in files if os.path.isfile(path)]
-    if not lines:
-        return []
-    lines.append("Match all")
-    lines += [f"    {key} {_UNSET_PROBE_SENTINELS[key]}" for key in keys]
-    try:
-        with tempfile.TemporaryDirectory(prefix="sshtune-probe-") as folder:
-            wrapper = os.path.join(folder, "config")
-            with open(wrapper, "w", encoding="utf-8") as handle:
-                handle.write("\n".join(lines) + "\n")
-            resolved = get_effective_ssh_config(host, config_file=wrapper)
-    except Exception:
-        logger.debug("Could not ask OpenSSH which options are unset", exc_info=True)
-        return []
-    if not resolved:
-        return []
-    unset = []
-    for key in keys:
-        value = resolved.get(key)
-        if isinstance(value, list):
-            value = value[0] if value else ""
-        if str(value or "").strip() == _UNSET_PROBE_SENTINELS[key]:
-            unset.append(key)
-    return unset
-
-
-def inherited_directives(
-    host: str,
-    launch_file: Optional[str],
-    keys: Iterable[str],
-) -> Dict[str, Dict[str, object]]:
-    """What *host* would get for *keys* if its own blocks set none of them.
-
-    The first line of the files a launch reads (see
-    :func:`launch_configured_directives`) that sets each key for *host*,
-    outside the host's own ``Host`` blocks; a key no line sets is absent and
-    OpenSSH's default applies. For a host with no block yet this is what a
-    new block would inherit. A ``Match`` block this walk cannot judge is not
-    believed: without the host's own lines there is no ``ssh -G`` evidence.
-    """
-    from ..platform.paths import openssh_user_dir
-
-    from .keywords import canonical_keyword
-
-    wanted = {str(k).lower() for k in keys}
-    files = [launch_file] if launch_file else [
-        str(openssh_user_dir() / "config"), openssh_system_config(),
-    ]
-    files = [os.path.abspath(os.path.expanduser(str(f))) for f in files if f]
-    found: Dict[str, Dict[str, object]] = {}
-    for path in files:
-        for item in earlier_directives(
-            host, path, None, _whole=True, _without_own=True
-        ):
-            key = str(item["key"])
-            if key in wanted:
-                # One answer per setting, whatever each file calls it.
-                found.setdefault(canonical_keyword(key), item)
-    return found
 
 
 def openssh_system_config() -> Optional[str]:

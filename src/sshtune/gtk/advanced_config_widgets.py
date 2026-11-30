@@ -71,7 +71,7 @@ def gap_row(height: int) -> Gtk.ListBoxRow:
     return gap
 
 
-#: The look Advanced Configuration and the connection editor share: the
+#: The look the editor's views share: the
 #: status pills, and a typed value that does not take effect, struck
 #: through and tinted (:func:`mark_unused`).
 _SHARED_CSS = """

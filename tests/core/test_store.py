@@ -25,15 +25,26 @@ def test_round_trip_keeps_bytes(tmp_path, raw):
     assert root.read_bytes() == raw
 
 
-def test_included_files_are_listed_and_named(tmp_path):
-    (tmp_path / "config").write_text("Include more\nHost a\n")
-    (tmp_path / "more").write_text("Host b\n")
-    store = ConfigStore(tmp_path / "config")
+def test_included_files_are_listed_and_named(tmp_path, monkeypatch):
+    """A relative Include resolves in ~/.ssh, as OpenSSH resolves it, even
+    for a configuration opened from elsewhere; never next to the file."""
+    from sshtune.platform import paths
+
+    ssh_dir = tmp_path / "home" / ".ssh"
+    ssh_dir.mkdir(parents=True)
+    monkeypatch.setattr(paths, "openssh_user_dir", lambda: ssh_dir)
+    elsewhere = tmp_path / "work"
+    elsewhere.mkdir()
+    (elsewhere / "config").write_text(f"Include more\nInclude {tmp_path}/abs.conf\nHost a\n")
+    (elsewhere / "more").write_text("Host decoy\n")        # what OpenSSH does NOT read
+    (ssh_dir / "more").write_text("Host b\n")
+    (tmp_path / "abs.conf").write_text("Host c\n")
+    store = ConfigStore(elsewhere / "config")
     files = store.get_text().files
-    assert [f.file for f in files] == ["", str(tmp_path / "more")]
+    assert [f.file for f in files] == ["", str(ssh_dir / "more"), str(tmp_path / "abs.conf")]
     assert store.get_text(files[1].file).text == "Host b\n"
     with pytest.raises(SshtuneError) as caught:
-        store.get_text(str(tmp_path / "elsewhere"))
+        store.get_text(str(elsewhere / "more"))
     assert caught.value.code is ErrorCode.VALIDATION_FAILED
 
 

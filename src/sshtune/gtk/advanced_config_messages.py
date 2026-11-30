@@ -1,6 +1,6 @@
-"""Wording for Advanced Configuration (GTK-free).
+"""Wording for the editor (GTK-free).
 
-The daemon reports stable codes and positions; everything a person reads is
+The core reports stable codes and positions; everything a person reads is
 worded and translated here. OpenSSH's own diagnostics are appended as they
 are, and SSH keywords and file names are never translated.
 """
@@ -22,7 +22,6 @@ _STATE_LABELS = {
     State.SHADOWED: N_("Shadowed"),
     State.ACCUMULATED: N_("Accumulated"),
     State.INACTIVE: N_("Inactive"),
-    State.FORCED: N_("Overridden"),
 }
 # An OpenSSH keyword: shown as it is.
 _INCLUDE_LABEL = "Include"
@@ -32,19 +31,15 @@ STATE_STYLES = {
     State.SHADOWED: "error",            # does not take effect: red, as in Effective
     State.ACCUMULATED: "accent",
     State.INACTIVE: "muted",
-    State.FORCED: "purple",
     State.INCLUDE: "accent",
 }
 
 
-def source_style(*, forced: bool = False, default: bool = False,
-                 accumulated: bool = False) -> str:
-    """The pill colour of a value's source, in the line-state colours:
-    Settings ▸ SSH Options purple (Overridden), a line that supplies the
-    value green (Applied), or blue for an option OpenSSH collects from every
-    line (Accumulated); OpenSSH's own default grey (no line)."""
-    if forced:
-        return STATE_STYLES[State.FORCED]
+def source_style(*, default: bool = False, accumulated: bool = False) -> str:
+    """The pill colour of a value's source, in the line-state colours: a
+    line that supplies the value green (Applied), or blue for an option
+    OpenSSH collects from every line (Accumulated); OpenSSH's own default
+    grey (no line)."""
     if default:
         return STATE_STYLES[State.INACTIVE]
     if accumulated:
@@ -59,7 +54,10 @@ def state_label(state: State) -> str:
 
 
 def where(file: str, line: int, block: str) -> str:
-    """A line's place: in this configuration, or in another file."""
+    """A line's place: in this configuration, or in another file. No line
+    at all is the command line (ssh -l, -p), which beats every line."""
+    if not file and not line and not block:
+        return command_line_source()
     if file:
         if block:
             return _("{file}, line {line} ({block})").format(
@@ -84,8 +82,6 @@ def state_tooltip(item: SshConfigDraftLine) -> str:
         return _("OpenSSH collects every value of this option.")
     if state is State.INACTIVE:
         return _("This block does not apply to the target.")
-    if state is State.FORCED:
-        return _("No effect: Settings ▸ SSH Options set this option for every connection.")
     return _("OpenSSH reads the files this line names at this place.")
 
 
@@ -235,66 +231,51 @@ def error_text(error: SshConfigDraftError) -> str:
 _COMMAND_SHOWN = 240
 
 
-def pending_exec_text(evaluation: SshConfigDraftEvaluation, host: str = "") -> str:
-    """What allowing would run, and for which host: the commands
-    themselves, word for word, so that nothing has to be looked for in the
-    draft before saying yes."""
-    if not host:
-        return pending_exec_many_hosts_text()
+def pending_exec_text(evaluation: SshConfigDraftEvaluation) -> str:
+    """What allowing would run: the commands themselves, word for word,
+    so that nothing has to be looked for in the files before saying yes."""
     commands = "\n".join(
         command if len(command) <= _COMMAND_SHOWN else command[:_COMMAND_SHOWN] + "…"
         for command in evaluation.pending_exec
     )
     count = len(evaluation.pending_exec)
     return ngettext(
-        "This draft adds a Match exec command. OpenSSH runs it on this "
-        "computer to evaluate the block, so nothing is evaluated until you "
-        "allow it for “{host}”:\n{commands}",
-        "This draft adds {count} Match exec commands. OpenSSH runs them on "
-        "this computer to evaluate their blocks, so nothing is evaluated "
-        "until you allow them for “{host}”:\n{commands}",
+        "This configuration runs a command on this computer when OpenSSH "
+        "reads it (Match exec). Nothing is evaluated until you allow it:\n{commands}",
+        "This configuration runs {count} commands on this computer when "
+        "OpenSSH reads it (Match exec). Nothing is evaluated until you allow "
+        "them:\n{commands}",
         count,
-    ).format(count=count, host=host, commands=commands)
+    ).format(count=count, commands=commands)
 
 
-def pending_exec_many_hosts_text() -> str:
-    return _(
-        "This draft adds a Match exec command, which OpenSSH would run for "
-        "every host this block is checked against. Select or type one host "
-        "to allow it for that host."
-    )
+def allow_exec_button() -> str:
+    return _("Allow")
 
 
-def used_instead_markup(value: str, place: str, forced: bool = False) -> str:
+def trust_not_saved_text() -> str:
+    return _("The allowed commands could not be saved. Nothing was run.")
+
+
+def used_instead_markup(value: str, place: str) -> str:
     """Pango markup, in place of a row's description while its line goes
     unused: the value OpenSSH takes, and where it takes it from."""
     from xml.sax.saxutils import escape
 
     shown = f"<tt>{escape(value)}</tt>"
-    if forced:
-        # Translators: {value} is an option's value, e.g. "Settings ▸ SSH Options use 7".
-        sentence = escape(_("Settings ▸ SSH Options use {value}")).replace("{value}", shown)
-        # A link: the label that shows it opens the setting.
-        title = escape(open_settings_text(), {'"': '&quot;'})
-        return f'<a href="{SETTINGS_LINK}" title="{title}">{sentence}</a>'
     # Translators: e.g. "OpenSSH uses 10.0.0.5 from line 3 (Host zoo)".
     return escape(_("OpenSSH uses {value} from {place}")).replace(
         "{value}", shown).replace("{place}", escape(place))
 
 
-def used_instead_text(value: str, place: str, forced: bool = False) -> str:
+def used_instead_text(value: str, place: str) -> str:
     """:func:`used_instead_markup` as plain text, for a tooltip."""
-    if forced:
-        return _("Settings ▸ SSH Options use {value}").format(value=value)
     return _("OpenSSH uses {value} from {place}").format(value=value, place=place)
 
 
-def inherited_text(value: str, source, *, forced: bool = False,
-                   default: bool = False) -> str:
+def inherited_text(value: str, source, *, default: bool = False) -> str:
     """What a field the block leaves empty gets, and from where: worded as
     a line that goes unused is, since the value is decided the same way."""
-    if forced:
-        return used_instead_text(value, "", forced=True)
     if source is not None:
         return used_instead_text(
             value, where(source.file, source.line, source.block)
@@ -324,18 +305,17 @@ def default_source() -> str:
     return _("OpenSSH default")
 
 
-def forced_source() -> str:
-    return _("Settings ▸ SSH Options")
+def sources_incomplete_text() -> str:
+    """The banner when sshtune could not work out every value's source."""
+    return _(
+        "Some values come from files sshtune could not read through. Their "
+        "source shows as “Set by the configuration”."
+    )
 
 
-#: The link a note about Settings ▸ SSH Options carries (see
-#: :func:`used_instead_markup`).
-SETTINGS_LINK = "sshpilot-settings:ssh-options"
-
-
-def open_settings_text() -> str:
-    """The tooltip of whatever opens Settings ▸ SSH Options."""
-    return _("Open Settings ▸ SSH Options")
+def command_line_source() -> str:
+    """A value given on the command line (user@host, ssh -l / -p)."""
+    return _("the command line")
 
 
 def unknown_source() -> str:
@@ -390,13 +370,6 @@ def and_more(first: str, more: int) -> str:
     ).format(first=first, count=more)
 
 
-def overridden_count(count: int) -> str:
-    """Lines of an option that Settings ▸ SSH Options override."""
-    return ngettext(
-        "{count} line overridden by Settings", "{count} lines overridden by Settings", count
-    ).format(count=count)
-
-
 def shadowed_count(count: int) -> str:
     """Short, for a row's problem label (Effective)."""
     return ngettext(
@@ -413,15 +386,6 @@ def precedence_problem(count: int) -> str:
     ).format(count=count)
 
 
-def settings_problem(count: int) -> str:
-    """The title card's Problems tile: directives Settings override."""
-    return ngettext(
-        "{count} directive is overridden by Settings ▸ SSH Options.",
-        "{count} directives are overridden by Settings ▸ SSH Options.",
-        count,
-    ).format(count=count)
-
-
 def rejected_problem(count: int) -> str:
     """The title card's Problems tile: directives OpenSSH rejects."""
     return ngettext(
@@ -433,14 +397,16 @@ def rejected_problem(count: int) -> str:
 
 # -- the Structured view --------------------------------------------------------
 
-def source_label(source, *, forced: bool = False, default: bool = False) -> str:
+def source_label(source, *, default: bool = False, command_line: bool = False) -> str:
     """Where a value this block does not set comes from, for the label
-    beside an empty field: another block, another file, Settings, or
-    OpenSSH's own default."""
-    if forced:
-        return forced_source()
+    beside an empty field: another block, another file, or OpenSSH's own
+    default."""
+    if command_line:
+        return _("from the command line")
     if source is None:
-        return default_source() if default else ""
+        # A value no line accounts for is said to be unknown, never blank:
+        # blank reads as "nothing sets this".
+        return default_source() if default else unknown_source()
     if source.block:
         # The block's header as written, e.g. "from Host *".
         return _("from {block}").format(block=source.block)

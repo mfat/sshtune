@@ -34,7 +34,6 @@ from . import advanced_config_messages as messages  # noqa: E402
 from ..core.keywords import canonical_keyword  # noqa: E402
 from .ssh_config_answer import (  # noqa: E402
     NO_EFFECT,
-    OVERRIDDEN,
     REJECTED,
     ConfigAnswer,
     LineVerdict,
@@ -226,8 +225,7 @@ class _Suggestions:
 
     def _on_key(self, _controller, keyval, _code, _state) -> bool:
         """Down/Up walk the suggestions (kept in view), Enter or Tab take
-        the selected one, Esc closes the list: as the connection editor's
-        option list does (ssh_option_list._on_keyword_key)."""
+        the selected one, Esc closes the list."""
         if not self.visible():
             return False
         selected = self.names.get_selected_row()
@@ -327,7 +325,6 @@ class LineRow:
         self.instead.add_css_class("dim-label")
         self.instead.set_margin_start(14)
         self.instead.set_margin_bottom(6)
-        self.instead.connect("activate-link", self._on_instead_link)
         self._keyword = ""
         # Under the fields, for a key file OpenSSH will not use: what is
         # wrong with it, and for a private key others can read, Fix.
@@ -398,14 +395,6 @@ class LineRow:
         if self.instead.get_label() != text:
             self.instead.set_label(text)
         self.instead.set_visible(bool(text))
-
-    def _on_instead_link(self, _label, uri: str) -> bool:
-        """The note says Settings ▸ SSH Options decide the option: open
-        them at its control."""
-        if uri != messages.SETTINGS_LINK:
-            return False
-        self.view.controller.show_forced_setting(self._keyword)
-        return True
 
     def set_place(self, first: bool, last: bool) -> None:
         """Where the line stands in its block: no Up for the first, no
@@ -492,7 +481,7 @@ _KIND_CLASSES = ("connection", "pattern", "match_rule", "all_hosts")
 class _WrapBox(Gtk.Widget):
     """Children left to right at their own width, wrapping like words."""
 
-    __gtype_name__ = "SshpilotAdvcfgWrapBox"
+    __gtype_name__ = "SshtuneWrapBox"
 
     def __init__(self) -> None:
         super().__init__()
@@ -1032,7 +1021,7 @@ class StructuredView(Gtk.Box):
         self._show_problems(block, answer, header_error=error is not None)
 
     def _show_problems(self, block, answer: AnswerView, *, header_error: bool) -> None:
-        unused = overridden = rejected = 0
+        unused = rejected = 0
         first = None
         for option in (block.options if block is not None and not block.disabled else ()):
             state = answer.line_verdict(option.uid).state
@@ -1040,8 +1029,6 @@ class StructuredView(Gtk.Box):
                 rejected += 1
             elif state == NO_EFFECT:
                 unused += 1
-            elif state == OVERRIDDEN:
-                overridden += 1
             else:
                 continue
             first = option.uid if first is None else first
@@ -1052,14 +1039,11 @@ class StructuredView(Gtk.Box):
             parts.append(messages.rejected_problem(rejected))
         if unused:
             parts.append(messages.precedence_problem(unused))
-        if overridden:
-            parts.append(messages.settings_problem(overridden))
         self.problems_tile.set_visible(bool(parts))
         # One sentence a line: each says what is wrong and why.
         self.problems_label.set_label("\n".join(parts))
-        style = "error" if (rejected or unused) else "purple"
-        for name in ("error", "purple"):
-            on = bool(parts) and name == style
+        for name in ("error",):
+            on = bool(parts)
             set_class(self.problems_tile, f"advcfg-attn-{name}", on)
             set_class(self.problems_dot, f"advcfg-attn-{name}", on)
         self.problems_dot.set_visible(bool(parts))

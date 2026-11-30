@@ -1,9 +1,8 @@
 """The route a connection takes, as a picture: this computer → each jump
 host → the destination.
 
-Shared by Advanced Configuration (the route OpenSSH resolves for the host
-being checked) and the connection editor's Routing page (the route its
-fields describe). Each stop is a name over its address; every stop is as
+Shown in the Effective view: the route OpenSSH resolves for the host being
+checked. Each stop is a name over its address; every stop is as
 tall as the tallest. A jump host can be a button (*on_hop*), when the
 window showing the picture has somewhere to take it; a route through a
 ProxyCommand is one stop of its own; a stop the connection inherits rather
@@ -164,7 +163,7 @@ def _rect(x: int, y: int, width: int, height: int) -> Gdk.Rectangle:
 class RouteStrip(Gtk.Widget):
     """The stops of a route, left to right, wrapping when narrow."""
 
-    __gtype_name__ = "SshpilotRouteStrip"
+    __gtype_name__ = "SshtuneRouteStrip"
 
     def __init__(
         self,

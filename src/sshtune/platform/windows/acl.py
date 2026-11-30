@@ -3,8 +3,8 @@
 ``os.chmod(path, 0o600)`` only toggles the read-only bit on Windows. OpenSSH
 for Windows instead checks the file's ACL and refuses a private key that any
 principal other than the owner, SYSTEM or Administrators can read
-("UNPROTECTED PRIVATE KEY FILE"). The daemon endpoint file carries an auth
-token and gets the same treatment.
+("UNPROTECTED PRIVATE KEY FILE"); the draft copies sshtune hands it get the
+same treatment.
 """
 
 from __future__ import annotations

@@ -26,8 +26,6 @@ class SshConfigDraftLineState(str, Enum):
     ACCUMULATED = "accumulated"
     #: Its block does not apply to the target.
     INACTIVE = "inactive"
-    #: Its block applies, but Settings force the option on the command line.
-    FORCED = "forced"
     #: An ``Include`` line that was read.
     INCLUDE = "include"
 
@@ -83,7 +81,7 @@ class EvaluateSshConfigDraftRequest:
 
 @dataclass(frozen=True)
 class SshConfigDraftValue:
-    """One ``keyword value`` pair: a line of ``ssh -G`` or a forced option."""
+    """One ``keyword value`` pair: a line of ``ssh -G``."""
 
     key: str
     value: str
@@ -177,12 +175,11 @@ class SshConfigDraftEvaluation:
     The draft is evaluated the way a launch reads the saved file: with the
     system-wide configuration when the root is the user's own
     ``~/.ssh/config`` (``system_config`` names it, empty when it is not
-    read), with ``Include`` lines read where OpenSSH reads them, and with
-    the options Settings force on the command line (``forced``).
+    read), and with ``Include`` lines read where OpenSSH reads them.
 
-    ``pending_exec`` is not empty when the draft adds ``Match exec``
-    commands the request did not allow, each listed word for word: nothing
-    was evaluated. ``errors`` is not empty when OpenSSH rejects the draft.
+    ``pending_exec`` is not empty when the evaluation would run ``Match
+    exec`` commands that are not trusted, each listed word for word:
+    nothing was evaluated. ``errors`` is not empty when OpenSSH rejects the draft.
     Otherwise ``values`` is ``ssh -G`` for the host, ``defaults`` the
     keywords whose value is OpenSSH's built-in one, ``matched_blocks`` the
     header lines of the ``Host``/``Match`` blocks of the draft that apply,
@@ -196,11 +193,17 @@ class SshConfigDraftEvaluation:
     lines: Tuple[SshConfigDraftLine, ...] = ()
     sources: Tuple[SshConfigDraftSource, ...] = ()
     includes: Tuple[SshConfigDraftInclude, ...] = ()
-    forced: Tuple[SshConfigDraftValue, ...] = ()
     errors: Tuple[SshConfigDraftError, ...] = ()
     pending_exec: Tuple[str, ...] = ()
     system_config: str = ""
-    isolated: bool = False
+    #: False when sshtune could not work out where every value comes from
+    #: (a file it could not walk): sources then miss some options, and the
+    #: window says so instead of leaving them blank as if there were none.
+    sources_complete: bool = True
+    #: Keywords the command line sets (``user`` for ``-l``, ``port`` for
+    #: ``-p``): no line is their source; a ``SHADOWED`` line with
+    #: ``decided_line`` 0 lost to the command line.
+    command_line: Tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         for name, kind in (
@@ -208,13 +211,12 @@ class SshConfigDraftEvaluation:
             ("lines", SshConfigDraftLine),
             ("sources", SshConfigDraftSource),
             ("includes", SshConfigDraftInclude),
-            ("forced", SshConfigDraftValue),
             ("errors", SshConfigDraftError),
         ):
             items = getattr(self, name)
             if type(items) is not tuple or any(type(item) is not kind for item in items):
                 raise TypeError(f"SSH config draft {name} is invalid")
-        for name in ("defaults", "pending_exec"):
+        for name in ("defaults", "pending_exec", "command_line"):
             items = getattr(self, name)
             if type(items) is not tuple:
                 raise TypeError(f"SSH config draft {name} must be a tuple")
@@ -225,8 +227,8 @@ class SshConfigDraftEvaluation:
         for line in self.matched_blocks:
             _draft_line(line, "matched block", minimum=1)
         _draft_text(self.system_config, "system config")
-        if type(self.isolated) is not bool:
-            raise TypeError("SSH config draft isolated must be a boolean")
+        if type(self.sources_complete) is not bool:
+            raise TypeError("SSH config draft sources_complete must be a boolean")
 
     @property
     def evaluated(self) -> bool:
@@ -242,8 +244,8 @@ class SshConfigFileRef:
 
     ``file`` is how the file is asked for (``get_ssh_config_text``,
     ``SaveSshConfigTextRequest``, ``EvaluateSshConfigDraftRequest``): empty
-    for the root, otherwise a name the daemon gave out. It is never a path
-    of the client's choosing: the daemon answers only for the names it
+    for the root, otherwise a name the store gave out. It is never a path
+    of the client's choosing: the store answers only for the names it
     listed, the files its own reading of the configuration reached.
     """
 
@@ -264,10 +266,10 @@ class SshConfigFileRef:
 class SshConfigText:
     """The text of one SSH config file plus editor metadata.
 
-    The daemon resolves which root is active (normal or isolated mode) and
+    The backend is opened on one root and
     never accepts a filesystem path from the client. ``display_name`` is the
-    daemon-computed display label (home-collapsed); ``writable`` reflects
-    whether the daemon's hardened atomic write path can replace the file.
+    computed display label (home-collapsed); ``writable`` reflects
+    whether the hardened atomic write path can replace the file.
 
     ``file`` names the file the text is of (empty: the root) and ``files``
     lists every file of the configuration, the root first: see
@@ -303,7 +305,7 @@ class SaveSshConfigTextRequest:
     """Optimistic raw-text replacement of one SSH config file.
 
     ``expected_revision`` is the revision returned by the preceding load;
-    the daemon rejects the save when any participating config file changed
+    the store rejects the save when any participating config file changed
     since the editor loaded it. ``file`` names the file to replace as
     ``SshConfigText.files`` listed it (empty: the root); a name the
     configuration no longer reads is refused.

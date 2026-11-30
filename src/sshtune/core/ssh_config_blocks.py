@@ -21,7 +21,7 @@ before the next header, OpenSSH reads that option into the block above, and
 turning the comments into a block would move it. They are then left as the
 comments they are.
 
-The daemon uses the same reading (:func:`scan_blocks`) to locate blocks in a
+The evaluator uses the same reading (:func:`scan_blocks`) to locate blocks in a
 draft, so line numbers mean the same thing on both sides.
 """
 from __future__ import annotations
@@ -417,7 +417,7 @@ def block_category(kind: str, patterns: str) -> str:
     return PATTERN
 
 
-# -- the daemon's view ---------------------------------------------------------
+# -- the evaluator's view ------------------------------------------------------
 
 @dataclass(frozen=True)
 class ScannedLine:

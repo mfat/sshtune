@@ -94,9 +94,9 @@ Test Terminal under Flatpak: the sandbox cannot create a PTY the host can open (
 
 ## Audit risks and acceptance
 
-- P0: commands in saved files. SSH Pilot treats `Match exec` commands already in the saved file as trusted (`new_exec_commands` only gates new ones). For sshtune a saved file is not trusted: trust is per root, recorded locally, and covers the whole evaluation graph including system files. No evaluation, prefetch, Quick Check or Test Terminal runs a configuration command before the root is trusted; probes must not run a command twice concurrently. Test command side effects and consent boundaries.
-- P0: store reads still use `Path.read_text`, which normalizes CRLF before parsing. Read bytes (or `newline=''`) and test BOM, mixed endings and a missing final newline end to end. The fix is also owed to SSH Pilot.
-- P1: provenance walks may silently omit sources or label unknown winners applied; return uncertainty and test conditional Includes, multipass matching and probe interference.
+- P0 (fixed in M1): commands in saved files. SSH Pilot treats `Match exec` commands already in the saved file as trusted (`new_exec_commands` only gates new ones). For sshtune a saved file is not trusted: trust is per root, recorded locally, and covers the whole evaluation graph including system files. No evaluation, prefetch, Quick Check or Test Terminal runs a configuration command before the root is trusted; probes must not run a command twice concurrently. Test command side effects and consent boundaries.
+- P0 (fixed in M0): store reads still use `Path.read_text`, which normalizes CRLF before parsing. Read bytes (or `newline=''`) and test BOM, mixed endings and a missing final newline end to end. The fix is also owed to SSH Pilot.
+- P1 (partly fixed in M1: unknown and incomplete sources are said; inferred sources still unmarked): provenance walks may silently omit sources or label unknown winners applied; return uncertainty and test conditional Includes, multipass matching and probe interference.
 - P1: only one active draft; extend single-file mirroring to multi-file overlays. Define save failure and recovery semantics; do not promise atomic multi-file commits.
 - P1: pattern candidates come from active blocks and generated samples; inventory all reachable literal hosts plus explicit test targets; never imply exhaustive wildcard coverage.
 - P1: evaluation target falls back to the selected block; separate inspection context from selection.

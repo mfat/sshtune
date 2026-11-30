@@ -14,23 +14,24 @@ The host being checked is the host the selected block names, unless the
 window keeps another in question (a source followed, a host name searched
 for, ``go_to`` with *pin*) until a block is picked in the sidebar.
 
-Nothing here decides what applies. Every answer comes from the daemon, which
-asks OpenSSH (``ssh -G``) about the draft in the context a connection would
-read the saved file in: see :mod:`sshpilot.core.ssh_config_draft`. The window
-never touches the file: it loads and saves text through the daemon.
+Nothing here decides what applies. Every answer comes from the backend,
+which asks OpenSSH (``ssh -G``) about the draft in the context ``ssh``
+would read the saved file in: see :mod:`sshtune.core.ssh_config_draft`. The
+window never touches the file: it loads and saves text through the backend
+(:class:`sshtune.backend.LocalBackend`).
 
 The window is a few parts with one job each:
 
-* :class:`~sshpilot.advanced_config_model.DraftEditor` (no GTK): the draft,
+* :class:`~sshtune.core.advanced_config_model.DraftEditor` (no GTK): the draft,
   its text, every edit and the undo history;
-* :class:`~sshpilot.advanced_config_sidebar.BlockSidebar`: the blocks;
-* :class:`~sshpilot.advanced_config_structured_view.StructuredView`,
-  :class:`~sshpilot.advanced_config_effective_view.EffectiveView` and
-  :class:`~sshpilot.advanced_config_raw_view.RawView`: the three views,
+* :class:`~sshtune.gtk.advanced_config_sidebar.BlockSidebar`: the blocks;
+* :class:`~sshtune.gtk.advanced_config_structured_view.StructuredView`,
+  :class:`~sshtune.gtk.advanced_config_effective_view.EffectiveView` and
+  :class:`~sshtune.gtk.advanced_config_raw_view.RawView`: the three views,
   updated in place.
 
 This module is the controller between them: it turns gestures into edits,
-asks the daemon, and hands each answer to the views.
+asks the backend, and hands each answer to the views.
 """
 from __future__ import annotations
 
@@ -189,15 +190,14 @@ def split_target(text: str) -> tuple:
 
 
 class AdvancedConfigBase:
-    """Advanced Configuration, whatever shows it.
+    """The editor, whatever shows it.
 
     The controller and its widgets, without a place on screen of their own:
-    :class:`AdvancedConfigWindow` is it as a window, and
-    :class:`AdvancedConfigView` as a widget for the main window, with the
-    list of blocks handed to the main sidebar. The few things that differ
-    between the two are the ``_host_*`` methods and ``embedded``.
+    :class:`AdvancedConfigWindow` shows it as a window (sshtune's only
+    host). What a host provides is the ``_host_*`` methods; ``embedded``
+    stays for a host that shows the list of blocks itself.
 
-    *client* is the daemon client; *on_saved* runs after each save.
+    *client* is the backend; *on_saved* runs after each save.
     """
 
     #: True when shown inside another window: no title buttons, and the
@@ -221,7 +221,7 @@ class AdvancedConfigBase:
         self._saved_listeners: list = []
         self._closed_listeners: list = []
         self._told_closed = False
-        #: The file on screen, as the daemon names it ("" is the root), and
+        #: The file on screen, as the backend names it ("" is the root), and
         #: every file of the configuration (the root first).
         self._file = ""
         self._files: tuple = ()
@@ -262,7 +262,9 @@ class AdvancedConfigBase:
         self._request_serial = 0
         self._evaluate_source = 0
         self._history_source = 0
-        self._allowed_exec: set = set()
+        #: Bumped when trust in the configuration's commands changes: the
+        #: answers had before it are of another question.
+        self._trust_serial = 0
         self.selected_uid: Optional[int] = None
         #: Where the selected block stood: a draft read anew (Apply, Reload)
         #: selects the block at the same place.
@@ -516,9 +518,6 @@ class AdvancedConfigBase:
         if name in PAGES and self.stack.get_visible_child_name() != name:
             self.stack.set_visible_child_name(name)
 
-    def show_forced_setting(self, keyword: str = "") -> None:
-        """sshtune forces no options: nothing to open."""
-
     def check_host(self, text: str) -> None:
         """A host typed in Effective's field: OpenSSH is asked about it,
         whichever block is selected, until a block is picked. Cleared: the
@@ -586,12 +585,12 @@ class AdvancedConfigBase:
         threading.Thread(target=worker, daemon=True, name="sshtune-editor").start()
 
     # ------------------------------------------------------------------
-    # loading and saving (through the daemon)
+    # loading and saving (through the backend)
     # ------------------------------------------------------------------
 
     def _load(self, file: Optional[str] = None) -> None:
         """Load a file of the configuration: the one on screen again, or
-        *file* as the daemon named it ("" is the root)."""
+        *file* as the backend named it ("" is the root)."""
         wanted = self._file if file is None else file
         self.save_button.set_sensitive(False)
         self._run(
@@ -617,7 +616,6 @@ class AdvancedConfigBase:
         self._forget_answers()      # another text, whatever its serial says
         self._loaded_lines = self.editor.lines
         self._loaded = True
-        self._allowed_exec.clear()
         self.raw.discard()
         if not same_file:
             self._selected_index = self._first_index()
@@ -870,7 +868,7 @@ class AdvancedConfigBase:
 
     def open_file(self, file: str) -> None:
         """Put another file of the configuration on screen: *file* as the
-        daemon named it ("" is the root). Unsaved changes are asked about
+        backend named it ("" is the root). Unsaved changes are asked about
         first; keeping them leaves the file on screen where it is."""
         if file == self._file:
             return
@@ -890,7 +888,7 @@ class AdvancedConfigBase:
             self._load(file)
 
     def _file_named(self, source: str) -> str:
-        """The daemon's name for *source*, a path as a connection reports
+        """The backend's name for *source*, a path as a connection reports
         its source file. The root, and a path the configuration does not
         read, are the root (""): there is nowhere else to look."""
         for ref in self._files[1:]:
@@ -1175,7 +1173,6 @@ class AdvancedConfigBase:
         self.effective.set_host(self.target_text(), self._typed_host())
         # A command can depend on the host (%h, %r): agreement to run it
         # was for the host in question at the time.
-        self._allowed_exec.clear()
         self._schedule_evaluation(idle=idle, now=not idle and self._answer_ready())
 
     def _toast_refusal(self, refusal) -> None:
@@ -1310,8 +1307,7 @@ class AdvancedConfigBase:
         Gtk.FileDialog goes through the FileChooser portal when sandboxed.
         In the Flatpak a file outside ~/.ssh comes back as a portal path
         (/run/user/…/doc/…) the bundled OpenSSH cannot rely on, so it is
-        copied into ~/.ssh first, after asking, as the connection editor
-        does (flatpak_ssh_import), and the copy is what the line names."""
+        mapped to its host path (M4, docs/architecture.md)."""
         from ..platform.paths import get_ssh_dir
 
         _block, option = self.editor.find_option(uid)
@@ -1500,7 +1496,7 @@ class AdvancedConfigBase:
             self._show_answer()             # the block's own lines and status
 
     def source_file(self, path: str) -> Optional[str]:
-        """The file of the configuration a source names, as the daemon
+        """The file of the configuration a source names, as the backend
         names it ("" is the root), or None when it is none of them (the
         system-wide file, OpenSSH's own): there is nothing to open then."""
         if not path:
@@ -1512,7 +1508,7 @@ class AdvancedConfigBase:
         system = evaluation.system_config if evaluation is not None else ""
         if self._file and path != system:
             # Seen from an included file, the one other file a line can be
-            # in is the root, which the daemon names by no path.
+            # in is the root, which the backend names by no path.
             return ""
         return None
 
@@ -1648,7 +1644,7 @@ class AdvancedConfigBase:
         try:
             return EvaluateSshConfigDraftRequest(
                 text=self.editor.text, host=host, user=user,
-                allowed_exec=tuple(sorted(self._allowed_exec)), file=self._file,
+                file=self._file,
             )
         except (TypeError, ValueError):
             return None
@@ -1672,13 +1668,13 @@ class AdvancedConfigBase:
     # applies. So an answer is kept for as long as the draft it is about
     # stands, and the hosts the configuration names are asked about ahead
     # of time, in the background: a selection then finds its answer
-    # waiting. One question is put to the daemon at a time, since a newer
+    # waiting. One question is put to the backend at a time, since a newer
     # one from this window would make it drop the one before.
 
     def _answer_cache(self) -> dict:
         """The answers had for the draft as it is: ``(host, user) -> answer``.
-        Another draft, file or set of agreed commands starts afresh."""
-        key = (self.editor.serial, self._file, tuple(sorted(self._allowed_exec)))
+        Another draft, file or trust in its commands starts afresh."""
+        key = (self.editor.serial, self._file, self._trust_serial)
         if key != self._answers_key:
             self._answers_key, self._answers = key, {}
         return self._answers
@@ -1687,7 +1683,7 @@ class AdvancedConfigBase:
         self._answers_key, self._answers = None, {}
 
     def _ask(self, request, cache: dict, key: tuple):
-        """Ask the daemon (from a worker thread) and keep an answer that is
+        """Ask the backend (from a worker thread) and keep an answer that is
         one. *cache* is the draft's own: a draft since replaced is not
         given this answer."""
         with self._ask_lock:
@@ -1697,7 +1693,7 @@ class AdvancedConfigBase:
         return answer
 
     def _ask_once(self, request):
-        """Ask the daemon a question whose answer is not kept (the check a
+        """Ask the backend a question whose answer is not kept (the check a
         save makes), in turn with the others."""
         with self._ask_lock:
             return self._client.evaluate_ssh_config_draft(request)
@@ -1716,9 +1712,8 @@ class AdvancedConfigBase:
             return False
         cache = self._answer_cache()
         text, file = self.editor.text, self._file
-        # Nothing agreed goes along: an agreement to run a Match exec command
-        # was given for the host on screen, and these are other hosts (and
-        # made-up names). A draft that needs one run stops this at once.
+        # Commands run only once trusted (the backend checks every one): an
+        # untrusted command stops this at once.
         allowed: tuple = ()
         wanted = list(plain_host_names(self.editor.blocks))
         for block in self.editor.blocks:
@@ -1797,7 +1792,7 @@ class AdvancedConfigBase:
             if serial != self._request_serial:
                 return          # a newer question was asked meanwhile
             if isinstance(error, SshtuneError) and error.code is ErrorCode.OPERATION_CANCELLED:
-                return          # the daemon dropped it for a newer question
+                return          # the backend dropped it for a newer question
             if error is not None:
                 logger.debug("draft evaluation failed", exc_info=error)
                 self._evaluation = self._related = None
@@ -1906,14 +1901,20 @@ class AdvancedConfigBase:
         return None, work
 
     def _allow_exec(self) -> None:
-        """Agree to the commands the banner is about: those, word for word,
-        and for this host. Another new command, an edited one, or another
-        host asks again (the daemon checks every command it is sent). The
-        agreement goes with questions about the host on screen and no
-        other: not the hosts asked about ahead of time, not a pattern
-        block's hosts, not the save's check."""
-        if self._evaluation is not None:
-            self._allowed_exec.update(self._evaluation.pending_exec)
+        """Trust the commands the banner lists, word for word, for this
+        configuration, and ask again. Kept: the configuration opened later
+        runs them without asking; an edited command asks again."""
+        evaluation = self._evaluation
+        if evaluation is None or not evaluation.pending_exec:
+            return
+        try:
+            self._client.trust_commands(evaluation.pending_exec)
+        except OSError:
+            logger.error("Could not save trusted commands", exc_info=True)
+            self._show_answer_banner(messages.trust_not_saved_text())
+            return
+        self._trust_serial += 1
+        self._forget_answers()
         self._schedule_evaluation(now=True)
 
     def _show_answer(self) -> None:
@@ -1927,17 +1928,15 @@ class AdvancedConfigBase:
         if evaluation is None:
             self._show_answer_banner("")
         elif self._evaluated_serial == self.editor.serial:
-            if evaluation.pending_exec and self._pattern_block() is not None:
-                # A pattern block is asked about through many hosts: there
-                # is no one host to agree to run the command for.
-                self._show_answer_banner(messages.pending_exec_many_hosts_text())
-            elif evaluation.pending_exec:
+            if evaluation.pending_exec:
                 self._show_answer_banner(
-                    messages.pending_exec_text(evaluation, self.target_text()),
-                    _("Run and Evaluate"), self._allow_exec,
+                    messages.pending_exec_text(evaluation),
+                    messages.allow_exec_button(), self._allow_exec,
                 )
             elif evaluation.errors:
                 self._show_answer_banner(messages.error_text(evaluation.errors[0]))
+            elif not evaluation.sources_complete:
+                self._show_answer_banner(messages.sources_incomplete_text())
             else:
                 self._show_answer_banner("")
         answered = bool(evaluation and evaluation.evaluated)
@@ -1994,120 +1993,3 @@ class AdvancedConfigWindow(AdvancedConfigBase, Adw.Window):
         title = _("Advanced Configuration") + (" •" if self.dirty else "")
         if self.get_title() != title:
             self.set_title(title)
-
-
-class AdvancedConfigView(AdvancedConfigBase, Adw.BreakpointBin):
-    """Advanced Configuration as a widget of the main window.
-
-    The same editor as the window. The host puts :attr:`sidebar_column`
-    (the list of blocks) where it lists things, shows this widget, and sets:
-
-    * ``host_present``: bring the widget to the front (``present``);
-    * ``host_dirty``: called with True when the draft has unsaved changes
-      and False when it has none, each time that changes;
-    * ``host_close``: stop showing it.
-
-    The draft lives as long as the widget: the host may hide it with
-    changes unsaved and show it again. :meth:`reload` reads the
-    configuration again when that loses nothing; the host calls it when the
-    file may have changed.
-    """
-
-    embedded = True
-
-    def _host_setup(self, parent) -> None:
-        self.host_present = None
-        self.host_dirty = None
-        self.host_close = None
-        self.host_close_refused = None
-        self._dirty_told = False
-        #: True from :meth:`reload` until its read has come back, and the
-        #: draft's serial when it was asked for.
-        self._reloading = False
-        self._reload_serial = 0
-
-    def _host_dirty_changed(self) -> None:
-        dirty = bool(self.dirty)
-        if dirty != self._dirty_told:
-            self._dirty_told = dirty
-            if callable(self.host_dirty):
-                self.host_dirty(dirty)
-
-    def _block_line(self, uid) -> int:
-        """A line of the text that *uid*'s block owns: its header, or its
-        first option for the options above all blocks. 0 when there is none."""
-        block = self.editor.find_block(uid)
-        if block is None:
-            return 0
-        lines = self.editor.lines
-        line = lines.headers.get(block.uid) or 0
-        if not line:
-            line = next(
-                (lines.options[o.uid] for o in block.options if o.uid in lines.options), 0
-            )
-        return int(line or 0)
-
-    def reload(self) -> None:
-        """Read the configuration again and show the block that was
-        selected, if it is still there. Not while there is a draft to
-        lose: a file changed under unsaved changes is said at the save."""
-        if not self._loaded or self._saving or self.dirty or self.raw.pending:
-            return
-        # Until the read is back the view counts as not loaded: a place to
-        # go to or a block to begin, asked for meanwhile, waits for the
-        # text it will be applied to instead of being read away with the
-        # old one.
-        self._reloading = True
-        self._reload_serial = self.editor.serial
-        self._loaded = False
-        block = self.editor.find_block(self.selected_uid)
-        if block is not None and self._pending_target is None:
-            line = self._block_line(block.uid)
-            if line:
-                self._pending_target = dict(
-                    host="", line=int(line), option="", file=self._file, pin=False,
-                )
-        self._load()
-
-    def _on_loaded(self, result, error) -> None:
-        reloading, self._reloading = self._reloading, False
-        if reloading and (error is not None or self.editor.serial != self._reload_serial):
-            # The file could not be read again, or the draft was edited
-            # while it was being read: what is on screen stays, and what
-            # was asked for meanwhile is done on it.
-            self._loaded = True
-            self._apply_pending_target()
-            self._apply_pending_block()
-            return
-        super()._on_loaded(result, error)
-
-    def _host_set_content(self, widget) -> None:
-        self.set_child(widget)
-
-    def _host_min_size(self):
-        # Far below a window's: the view is as wide as the main window
-        # leaves it.
-        return 360, 300
-
-    def _host_close(self) -> None:
-        if callable(self.host_close):
-            self.host_close()
-
-    def _host_close_refused(self) -> None:
-        if callable(self.host_close_refused):
-            self.host_close_refused()
-
-    def get_focus(self):
-        """The widget the keyboard is in, as a window says it: asked of the
-        window this one is shown in."""
-        root = self.get_root()
-        return root.get_focus() if root is not None else None
-
-    def present(self) -> None:
-        if callable(self.host_present):
-            self.host_present()
-
-    def close(self) -> None:
-        """Ask to close, as closing a window does."""
-        if not self._on_close_request():
-            self._host_close()

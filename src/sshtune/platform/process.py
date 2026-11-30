@@ -13,7 +13,7 @@ from typing import Any, Dict, Optional, TypeVar, Union
 _T = TypeVar("_T")
 
 #: The console-subsystem executable a frozen Windows build ships beside the
-#: windowed ``sshPilot.exe`` (packaging/windows/sshpilot-windows.spec).
+#: windowed executable.
 FROZEN_WINDOWS_CONSOLE_EXE = "sshtune-cli.exe"
 
 

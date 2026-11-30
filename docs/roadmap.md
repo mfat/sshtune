@@ -10,6 +10,17 @@ Copy the editor and its core (see [architecture](architecture.md)), replace the 
 
 ## M1 — Core hardening
 
+**Done 2026-11-30.**
+- Per-root trust (`core/trust.py`): no `Match exec` command runs, saved ones included, until allowed word for word; the evaluation graph covers the draft, its includes, the root (when an included file is edited) and the system file with its includes. Window: "Allow" banner; CLI: `--allow-exec` / `--trust`. A real `ssh -G` parity test checks every command OpenSSH ran was one sshtune asked about.
+- Probe queries run one after the other when commands are involved (no command runs twice at once).
+- Relative `Include` resolves in `~/.ssh` for every root, as OpenSSH does (verified with OpenSSH 10.2); the M0 build showed the wrong file for roots outside `~/.ssh`.
+- Provenance: a value with no known source says so; a failed source walk is reported (`sources_complete`); `-l`/`-p` values come from the command line, and the lines they beat show no effect (previously claimed as applied).
+- Settings overrides, forced options and Isolated Mode removed; dead SSH Pilot code pruned.
+- `sshtune check` (no GTK): exit 0 / 1 / 2 (rejected) / 3 (untrusted commands), `--json`.
+- 318 tests pass.
+
+Carried to M2: a way to withdraw trust in the window; marking sources found by sshtune's own walk (not reported by OpenSSH) as inferred; the GUI test suite.
+
 Byte-exact reads, per-root trust that gates every configuration command, cancellation, and visible "unknown source" instead of guessed provenance. Migrate the core tests. Add a small CLI (`sshtune check <root> --host <name>`) to prove the core runs without GTK. Address execution safety and byte preservation before evaluating or editing real user files.
 
 ## M2 — Standalone app

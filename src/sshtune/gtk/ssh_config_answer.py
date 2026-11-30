@@ -1,16 +1,14 @@
 """OpenSSH's answer for a configuration, read once for every view of it.
 
-Advanced Configuration (its Directives view) and the connection editor both
-put a configuration to OpenSSH through the daemon's draft evaluation, and
-both show the same things about it: which value is used and where it comes
-from, and, for each line, whether OpenSSH takes it, ignores it because an
-earlier line comes first, has it overridden by Settings ▸ SSH Options, or
+Every view of the editor shows the same things about a configuration:
+which value is used and where it comes from, and, for each line, whether
+OpenSSH takes it, ignores it because an earlier line comes first, or
 rejects it. This module is the one reader of that answer and the one place
-that turns a line's state into its mark (:class:`LineVerdict`), so the two
-cannot say different things about the same line.
+that turns a line's state into its mark (:class:`LineVerdict`), so the
+views cannot say different things about the same line.
 
 No GTK here: the rules are tested headless. Wording comes from
-:mod:`sshpilot.gtk.advanced_config_messages`.
+:mod:`sshtune.gtk.advanced_config_messages`.
 """
 from __future__ import annotations
 
@@ -20,12 +18,12 @@ from typing import Dict, List, Optional, Tuple
 
 from ..models import SshConfigDraftLineState as State
 from ..core.keywords import canonical_keyword
+from ..core.ssh_config_effective import ACCUMULATING_DIRECTIVES
 from . import advanced_config_messages as messages
 
 #: What OpenSSH does with one line.
 USED = "used"              # takes its value (or collects it)
 NO_EFFECT = "no_effect"    # an earlier line set the option first
-OVERRIDDEN = "overridden"  # Settings ▸ SSH Options decide the option
 REJECTED = "rejected"      # refuses the line
 
 
@@ -53,7 +51,7 @@ class LineVerdict:
     @property
     def unused(self) -> bool:
         """Valid, and not used: struck through and tinted where typed."""
-        return self.state in (NO_EFFECT, OVERRIDDEN)
+        return self.state == NO_EFFECT
 
 
 NOTHING = LineVerdict()
@@ -74,9 +72,8 @@ class ConfigAnswer:
         )
         self.values: Dict[str, List[str]] = {}
         self.sources: Dict[str, object] = {}
-        #: Keyword -> the value Settings ▸ SSH Options force.
-        self.forced: Dict[str, str] = {}
         self.defaults: set = set()
+        self.command_line: set = set()
         #: Line number -> its :class:`SshConfigDraftLine`.
         self.states: Dict[int, object] = {}
         # A rejected line is said whether or not the rest was evaluated.
@@ -92,9 +89,8 @@ class ConfigAnswer:
         self.sources = {
             canonical_keyword(source.key): source for source in self.evaluation.sources
         }
-        for item in self.evaluation.forced:
-            self.forced.setdefault(canonical_keyword(item.key), item.value)
         self.defaults = {canonical_keyword(key) for key in self.evaluation.defaults}
+        self.command_line = set(self.evaluation.command_line)
         self.states = {item.line: item for item in self.evaluation.lines}
 
     @property
@@ -114,32 +110,31 @@ class ConfigAnswer:
 
     def source_text(self, keyword: str) -> str:
         """Where the value of *keyword* comes from, for the label beside a
-        field that does not set it: "from Host *", Settings ▸ SSH Options,
-        "OpenSSH default". Empty with no answer."""
+        field that does not set it: "from Host *", "OpenSSH default".
+        Empty with no answer."""
         key = canonical_keyword(keyword)
         if not self.available or key not in self.values:
             return ""
+        if key in ACCUMULATING_DIRECTIVES and key not in self.sources:
+            return ""       # collected from every line: no one source to name
         return messages.source_label(
-            self.sources.get(key), forced=key in self.forced, default=key in self.defaults,
+            self.sources.get(key), default=key in self.defaults,
+            command_line=key in self.command_line,
         )
 
     def source_style(self, keyword: str) -> str:
         """The pill colour of :meth:`source_text` (line-state colours)."""
         key = canonical_keyword(keyword)
-        return messages.source_style(
-            forced=key in self.forced, default=key in self.defaults,
-        )
+        return messages.source_style(default=key in self.defaults)
 
     def source_target(self, keyword: str) -> Optional[Tuple[str, object]]:
         """Where a click on :meth:`source_text`'s pill goes: ``(file,
         line)`` of the line that supplies the value (``""`` for the
-        evaluated text), ``(SETTINGS_LINK, keyword)`` for Settings ▸ SSH
-        Options, None for OpenSSH's own default (nothing to show)."""
+        evaluated text), None for OpenSSH's own default (nothing to
+        show)."""
         key = canonical_keyword(keyword)
         if not self.available or key not in self.values:
             return None
-        if key in self.forced:
-            return messages.SETTINGS_LINK, key
         source = self.sources.get(key)
         if source is None or not source.line or not self.openable(source.file):
             return None
@@ -170,8 +165,7 @@ class ConfigAnswer:
         if not value:
             return ""
         return messages.inherited_text(
-            value, self.sources.get(key),
-            forced=key in self.forced, default=key in self.defaults,
+            value, self.sources.get(key), default=key in self.defaults,
         )
 
     # -- lines -------------------------------------------------------------
@@ -201,12 +195,5 @@ class ConfigAnswer:
                 messages.used_instead_text(value, place) if value else "",
                 messages.used_instead_markup(value, place) if value else "",
                 target,
-            )
-        if state is State.FORCED:
-            return LineVerdict(
-                OVERRIDDEN, messages.state_label(State.FORCED),
-                messages.STATE_STYLES[State.FORCED], messages.state_tooltip(item),
-                messages.used_instead_text(value, "", forced=True) if value else "",
-                messages.used_instead_markup(value, "", forced=True) if value else "",
             )
         return LineVerdict(USED)

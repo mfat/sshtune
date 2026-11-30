@@ -31,7 +31,8 @@ from sshtune.core.ssh_config_draft import (
     DraftContext,
     evaluate_draft,
     exec_commands,
-    new_exec_commands,
+    evaluation_commands,
+    untrusted_commands,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,7 +40,6 @@ pytestmark = pytest.mark.skipif(
     shutil.which("ssh") is None, reason="needs the OpenSSH client"
 )
 
-OVERRIDES = ("-o", "ConnectTimeout=7", "-o", "User=forced")
 
 
 
@@ -74,9 +74,9 @@ def _request(text, host="web1", **kwargs):
     return EvaluateSshConfigDraftRequest(text=text, host=host, **kwargs)
 
 
-# -- isolated mode: the root is launched with -F -------------------------------
+# -- a root other than ~/.ssh/config is launched with -F --------------------------
 
-def test_isolated_draft_matches_the_saved_launch(tmp_path):
+def test_a_draft_of_another_root_matches_the_saved_launch(tmp_path):
     _as_user_folder(tmp_path)
     included = tmp_path / "extra.conf"
     included.write_text("Host web*\n    Port 2200\n    Compression yes\n")
@@ -91,26 +91,26 @@ def test_isolated_draft_matches_the_saved_launch(tmp_path):
             User deploy
             Port 2222
 
-        Match host web1 user forced
+        Match host web1 user deploy
             ForwardAgent yes
 
         Host *
             User fallback
             ChallengeResponseAuthentication no
         """)
-    context = DraftContext(str(root), isolated=True, overrides=OVERRIDES)
-    evaluation = evaluate_draft(_request(draft), context, root.read_text())
+    context = DraftContext(str(root))
+    evaluation = evaluate_draft(_request(draft), context)
     assert evaluation.evaluated, evaluation.errors
     assert evaluation.system_config == ""          # -F: no system-wide file
 
     root.write_text(draft)                         # save
-    launched = _ssh_g(["-F", str(root), *OVERRIDES], "web1")
+    launched = _ssh_g(["-F", str(root)], "web1")
     assert _pairs(evaluation) == launched
 
     values = dict(_pairs(evaluation))
     assert values["port"] == "2200"                # the Include comes first
-    assert values["user"] == "forced"              # Settings beat the file
-    assert values["forwardagent"] == "yes"         # Match user sees the forced user
+    assert values["user"] == "deploy"
+    assert values["forwardagent"] == "yes"         # Match user sees the resolved user
 
 
 # -- default mode: no -F, the system-wide file applies -------------------------
@@ -125,16 +125,16 @@ from sshtune.platform.paths import openssh_user_dir
 root = openssh_user_dir() / "config"
 draft = open(sys.argv[2]).read()
 host = sys.argv[3]
-overrides = tuple(sys.argv[4:])
+trusted = tuple(sys.argv[4:])
 evaluation = evaluate_draft(
     EvaluateSshConfigDraftRequest(text=draft, host=host),
-    DraftContext(str(root), overrides=overrides),
-    root.read_text(),
+    DraftContext(str(root)),
+    trusted,
 )
 with open(root, "w") as handle:          # save the draft
     handle.write(draft)
 launched = subprocess.run(                # a launch: no -F
-    ["ssh", *overrides, "-G", host], capture_output=True, text=True, check=True,
+    ["ssh", "-G", host], capture_output=True, text=True, check=True,
     stdin=subprocess.DEVNULL,
 ).stdout
 print(json.dumps({
@@ -148,12 +148,13 @@ print(json.dumps({
     "errors": [e.diagnostic for e in evaluation.errors],
     "sources": [[s.key, s.file, s.line, s.block] for s in evaluation.sources],
     "matched": list(evaluation.matched_blocks),
+    "pending": list(evaluation.pending_exec),
 }))
 """
 
 
 def _run_in_default_mode_sandbox(tmp_path, *, user_files, system_files, draft, host,
-                                 overrides=()):
+                                 trusted=()):
     from sshtune.platform.paths import openssh_user_dir
 
     bwrap = shutil.which("bwrap")
@@ -187,7 +188,7 @@ def _run_in_default_mode_sandbox(tmp_path, *, user_files, system_files, draft, h
         # test suite runs with a scratch $HOME; a real session does not.
         "--setenv", "HOME", str(user_dir.parent),
         sys.executable, str(script), str(ROOT / "src"), str(draft_file), host,
-        *overrides,
+        *trusted,
     ]
     probe = subprocess.run(command[:command.index(sys.executable)] + ["true"],
                            capture_output=True, text=True)
@@ -246,9 +247,9 @@ def test_default_mode_draft_matches_the_saved_launch(tmp_path):
     user_files = dict(USER_FILES, config='Match host web1 exec "true"\n    User old\n')
     result = _run_in_default_mode_sandbox(
         tmp_path, user_files=user_files, system_files=SYSTEM_FILES,
-        draft=DRAFT, host="web1",
+        draft=DRAFT, host="web1", trusted=("true",),
     )
-    assert result["errors"] == []
+    assert result["errors"] == [] and result["pending"] == []
     assert result["draft"] == result["launched"]
 
     values = dict(result["launched"])
@@ -266,16 +267,33 @@ def test_default_mode_draft_matches_the_saved_launch(tmp_path):
     assert sources["serveralivecountmax"] == ("", "Host *")
 
 
-def test_default_mode_draft_matches_with_settings_overrides(tmp_path):
-    result = _run_in_default_mode_sandbox(
-        tmp_path, user_files=USER_FILES, system_files=SYSTEM_FILES,
-        draft="Host web1\n    User fromfile\n    ConnectTimeout 99\n",
-        host="web1", overrides=OVERRIDES,
+def test_a_saved_command_waits_for_trust_in_the_real_launch_context(tmp_path):
+    """The user's own ~/.ssh/config, opened unchanged: its command is
+    asked about like a new one, and nothing runs until it is trusted."""
+    saved = 'Match host web1 exec "true"\n    User old\n'
+    user_files = dict(USER_FILES, config=saved)
+    (tmp_path / "one").mkdir()
+    (tmp_path / "two").mkdir()
+    untrusted = _run_in_default_mode_sandbox(
+        tmp_path / "one", user_files=user_files, system_files=SYSTEM_FILES,
+        draft=saved, host="web1",
     )
-    assert result["errors"] == []
-    assert result["draft"] == result["launched"]
-    values = dict(result["launched"])
-    assert values["user"] == "forced" and values["connecttimeout"] == "7"
+    assert untrusted["pending"] == ["true"] and untrusted["draft"] == []
+    trusted = _run_in_default_mode_sandbox(
+        tmp_path / "two", user_files=user_files, system_files=SYSTEM_FILES,
+        draft=saved, host="web1", trusted=("true",),
+    )
+    assert trusted["pending"] == [] and trusted["draft"] == trusted["launched"]
+
+
+def test_a_system_wide_command_waits_for_trust(tmp_path):
+    system_files = dict(SYSTEM_FILES)
+    system_files["ssh_config.d/20-exec.conf"] = 'Match exec "true"\n    Compression no\n'
+    result = _run_in_default_mode_sandbox(
+        tmp_path, user_files=USER_FILES, system_files=system_files,
+        draft="Host web1\n    Port 2222\n", host="web1",
+    )
+    assert result["pending"] == ["true"] and result["draft"] == []
 
 
 def test_a_user_value_beats_the_system_default_in_the_draft_too(tmp_path):
@@ -289,12 +307,14 @@ def test_a_user_value_beats_the_system_default_in_the_draft_too(tmp_path):
 
 # -- what the evaluation reports ----------------------------------------------
 
-def _isolated(tmp_path, draft, host="web1", saved="", **kwargs):
+def _isolated(tmp_path, draft, host="web1", saved="", trusted=(), **kwargs):
+    """Evaluate *draft* as the draft of a root outside ~/.ssh (launched
+    with -F), whose saved text is *saved*."""
     root = tmp_path / "config"
     root.write_text(saved)
     return evaluate_draft(
         _request(textwrap.dedent(draft), host, **kwargs),
-        DraftContext(str(root), isolated=True), saved,
+        DraftContext(str(root)), trusted,
     )
 
 
@@ -418,7 +438,7 @@ def test_a_superseded_evaluation_stops_and_leaves_nothing_running(tmp_path):
     with pytest.raises(DraftEvaluationCancelled):
         evaluate_draft(
             _request(f'Match exec "{command}"\n    User x\n', allowed_exec=(command,)),
-            DraftContext(str(root), isolated=True), "", flag.is_set,
+            DraftContext(str(root)), (), flag.is_set,
         )
     assert time.monotonic() - started < 5
     if os.name != "nt":  # no ps on Windows; there taskkill /T ends the tree
@@ -459,11 +479,15 @@ def test_proxyjump_and_proxycommand_share_one_slot(tmp_path, body, used, unused)
     assert [s.key for s in evaluation.sources if s.key.startswith("proxy")] == [used]
 
 
-def test_a_saved_exec_command_is_not_new(tmp_path):
-    draft = 'Match exec "true"\n    User x\nHost *\n    Port 2222\n'
-    assert new_exec_commands(draft, 'Match exec "true"\n    User y\n') == ()
-    evaluation = _isolated(tmp_path, draft, saved='Match exec "true"\n    User y\n')
-    assert evaluation.evaluated and evaluation.matched_blocks == (1, 3)
+def test_a_saved_exec_command_waits_for_trust_like_a_new_one(tmp_path):
+    """sshtune opens files from anywhere: being saved is no reason to run
+    a command. Trust, word for word, is."""
+    marker = tmp_path / "ran"
+    draft = f'Match exec "touch {marker}"\n    User x\nHost *\n    Port 2222\n'
+    pending = _isolated(tmp_path, draft, saved=draft)
+    assert pending.pending_exec == (f"touch {marker}",) and not marker.exists()
+    trusted = _isolated(tmp_path, draft, saved=draft, trusted=(f"touch {marker}",))
+    assert trusted.evaluated and trusted.matched_blocks == (1, 3) and marker.exists()
 
 
 # -- through the application service -------------------------------------------
@@ -493,8 +517,13 @@ def test_a_new_include_brings_its_file_s_commands(tmp_path):
     draft = f"Include {included}\nHost *\n    Port 2222\n"
     pending = _isolated(tmp_path, draft)
     assert pending.pending_exec == (f"touch {marker}",) and not marker.exists()
-    # Saved already: its commands run on every connection anyway.
-    assert new_exec_commands(draft, f"Include {included}\n") == ()
+    # Saved already: still asked about until trusted.
+    root = tmp_path / "config"
+    root.write_text(draft)
+    assert untrusted_commands(draft, DraftContext(str(root))) == (f"touch {marker}",)
+    assert untrusted_commands(
+        draft, DraftContext(str(root)), (f"touch {marker}",)
+    ) == ()
 
 
 def test_no_answer_about_the_blocks_is_no_answer_at_all(tmp_path, monkeypatch):
@@ -536,8 +565,7 @@ def _included_tree(tmp_path):
 def _included(root, target, text, host):
     return evaluate_draft(
         _request(text, host),
-        DraftContext(str(root), isolated=True, target_path=str(target)),
-        text,
+        DraftContext(str(root), target_path=str(target)),
     )
 
 
@@ -590,3 +618,97 @@ def test_a_file_the_configuration_does_not_read_is_not_evaluated(tmp_path):
     root, _inc, _text, _deep = _included_tree(tmp_path)
     evaluation = _included(root, tmp_path / "elsewhere.conf", "User x\n", "a.prod")
     assert not evaluation.evaluated and evaluation.errors
+
+
+def test_the_root_s_commands_count_for_the_draft_of_an_included_file(tmp_path):
+    """Editing an included file evaluates the whole configuration: the
+    root's commands run too, so they wait for trust as well."""
+    _as_user_folder(tmp_path)
+    marker = tmp_path / "ran"
+    inc, root = tmp_path / "inc.conf", tmp_path / "config"
+    inc.write_text("Host a\n    User inc\n")
+    root.write_text(f'Match exec "touch {marker}"\n    Port 2\nInclude {inc}\n')
+    evaluation = _included(root, inc, "Host a\n    User changed\n", "a")
+    assert evaluation.pending_exec == (f"touch {marker}",) and not marker.exists()
+
+
+def test_the_system_file_s_commands_and_its_includes_are_listed(tmp_path, monkeypatch):
+    from sshtune.core import ssh_config_draft
+
+    etc = tmp_path / "etc"
+    (etc / "conf.d").mkdir(parents=True)
+    (etc / "ssh_config").write_text('Match exec "sys-one"\nInclude conf.d/*.conf\n')
+    (etc / "conf.d" / "a.conf").write_text('Match exec "sys-two"\n')
+    monkeypatch.setattr(ssh_config_draft, "launch_config_file", lambda root: None)
+    monkeypatch.setattr(ssh_config_draft, "openssh_system_config", lambda: str(etc / "ssh_config"))
+    root = tmp_path / "config"
+    root.write_text("")
+    context = DraftContext(str(root))
+    assert evaluation_commands('Match exec "mine"\n', context) == ("mine", "sys-one", "sys-two")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="touch and POSIX quoting")
+def test_every_command_openssh_runs_is_one_sshtune_asks_about(tmp_path):
+    """Parity: run real ssh -G on many spellings of Match exec; whatever
+    it ran must be among the commands sshtune would have asked about."""
+    _as_user_folder(tmp_path)
+    m = [tmp_path / f"m{index}" for index in range(8)]
+    text = (
+        f'Match exec "touch {m[0]}"\n    User a\n'
+        f'match EXEC "touch {m[1]}"\n    User b\n'
+        f'Match !exec "touch {m[2]}"\n    User c\n'
+        f'Match host web1 exec "touch {m[3]}"\n    User d\n'
+        f'Match exec="touch {m[4]}" host web1\n    User e\n'
+        f'Match canonical exec "touch {m[5]}"\n    User f\n'
+        f'Match final exec "touch {m[6]}"\n    User g\n'
+        f'Match all\n    Port 2\nMatch user x exec "touch {m[7]}"\n    User h\n'
+    )
+    config = tmp_path / "config"
+    config.write_text(text)
+    subprocess.run(["ssh", "-G", "-F", str(config), "web1"], capture_output=True,
+                   stdin=subprocess.DEVNULL, timeout=30)
+    listed = set(exec_commands(text))
+    ran = {f"touch {marker}" for marker in m if marker.exists()}
+    assert ran, "ssh -G ran nothing: the test proves nothing"
+    assert ran <= listed
+
+
+def test_a_walk_that_fails_says_its_sources_are_incomplete(tmp_path, monkeypatch):
+    """Review P1: a file the walk cannot read must not silently drop its
+    sources; the answer says they are incomplete."""
+    from sshtune.core import ssh_config_draft
+
+    included = tmp_path / "extra.conf"
+    included.write_text("Host web1\n    Port 2200\n")
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("walk failed")
+
+    monkeypatch.setattr(ssh_config_draft, "earlier_directives", broken)
+    evaluation = _isolated(tmp_path, f"Include {included}\nHost web1\n    User x\n")
+    assert evaluation.evaluated
+    assert evaluation.sources_complete is False
+    assert dict(_pairs(evaluation))["port"] == "2200"          # values still OpenSSH's
+
+    monkeypatch.undo()
+    whole = _isolated(tmp_path, f"Include {included}\nHost web1\n    User x\n")
+    assert whole.sources_complete is True
+
+
+def test_the_command_line_beats_the_configuration_s_lines(tmp_path):
+    """ssh -l / -p win over every User / Port line: the value's source is
+    the command line, and the line that would have set it has no effect."""
+    State = SshConfigDraftLineState
+    evaluation = _isolated(
+        tmp_path, "Host web1\n    User deploy\n    Port 2222\n    Compression yes\n",
+        user="alice", port=2200,
+    )
+    values = dict(_pairs(evaluation))
+    assert values["user"] == "alice" and values["port"] == "2200"
+    assert set(evaluation.command_line) == {"user", "port"}
+    assert {s.key for s in evaluation.sources} == {"compression"}
+    states = {item.line: item for item in evaluation.lines}
+    assert states[2].state is State.SHADOWED and states[2].decided_line == 0
+    assert states[3].state is State.SHADOWED
+    assert states[4].state is State.APPLIED
+    assert "user" not in evaluation.defaults and "port" not in evaluation.defaults
