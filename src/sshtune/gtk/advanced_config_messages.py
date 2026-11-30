@@ -74,6 +74,8 @@ def state_tooltip(item: SshConfigDraftLine) -> str:
     state = item.state
     if state is State.APPLIED:
         return _("OpenSSH takes this option's value from this line.")
+    if state is State.SHADOWED and decided_by_command_line(item):
+        return _("No effect: the command line sets this option.")
     if state is State.SHADOWED:
         return _("No effect: {where} sets this option first.").format(
             where=where(item.decided_file, item.decided_line, item.decided_block)
@@ -257,19 +259,30 @@ def trust_not_saved_text() -> str:
     return _("The allowed commands could not be saved. Nothing was run.")
 
 
-def used_instead_markup(value: str, place: str) -> str:
+def decided_by_command_line(item: SshConfigDraftLine) -> bool:
+    """A shadowed line no line beat: the command line set the option."""
+    return not (item.decided_file or item.decided_line or item.decided_block)
+
+
+def used_instead_markup(value: str, place: str, command_line: bool = False) -> str:
     """Pango markup, in place of a row's description while its line goes
     unused: the value OpenSSH takes, and where it takes it from."""
     from xml.sax.saxutils import escape
 
     shown = f"<tt>{escape(value)}</tt>"
+    if command_line:
+        # Translators: {value} is an option's value, e.g. a user name.
+        return escape(_("OpenSSH uses {value} from the command line")).replace(
+            "{value}", shown)
     # Translators: e.g. "OpenSSH uses 10.0.0.5 from line 3 (Host zoo)".
     return escape(_("OpenSSH uses {value} from {place}")).replace(
         "{value}", shown).replace("{place}", escape(place))
 
 
-def used_instead_text(value: str, place: str) -> str:
+def used_instead_text(value: str, place: str, command_line: bool = False) -> str:
     """:func:`used_instead_markup` as plain text, for a tooltip."""
+    if command_line:
+        return _("OpenSSH uses {value} from the command line").format(value=value)
     return _("OpenSSH uses {value} from {place}").format(value=value, place=place)
 
 

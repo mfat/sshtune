@@ -164,6 +164,8 @@ class ConfigAnswer:
         value = self.used(key)
         if not value:
             return ""
+        if key in self.command_line:
+            return messages.used_instead_text(value, "", command_line=True)
         return messages.inherited_text(
             value, self.sources.get(key), default=key in self.defaults,
         )
@@ -184,6 +186,7 @@ class ConfigAnswer:
         value = self.used(keyword) if keyword else ""
         if state is State.SHADOWED:
             place = messages.where(item.decided_file, item.decided_line, item.decided_block)
+            by_command_line = messages.decided_by_command_line(item)
             tooltip = messages.state_tooltip(item)
             target = None
             if item.decided_line and self.openable(item.decided_file):
@@ -192,8 +195,10 @@ class ConfigAnswer:
             return LineVerdict(
                 NO_EFFECT, _("No effect"), messages.STATE_STYLES[State.SHADOWED],
                 tooltip,
-                messages.used_instead_text(value, place) if value else "",
-                messages.used_instead_markup(value, place) if value else "",
+                messages.used_instead_text(
+                    value, place, command_line=by_command_line) if value else "",
+                messages.used_instead_markup(
+                    value, place, command_line=by_command_line) if value else "",
                 target,
             )
         return LineVerdict(USED)
