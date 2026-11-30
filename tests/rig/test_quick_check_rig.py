@@ -1,0 +1,88 @@
+"""Quick Check against the SSH Pilot auth rig (~/sshpilot-authrig, ports
+2201-2208 on 127.0.0.1). Opt in: SSHTUNE_RIG=1, rig up."""
+from __future__ import annotations
+
+import os
+import shutil
+from pathlib import Path
+
+import pytest
+
+from sshtune.backend import LocalBackend
+from sshtune.core import connection_test as ct
+from sshtune.core import trace as t
+from sshtune.core.target import parse_target
+from sshtune.core.trust import TrustStore
+
+RIG = Path(os.environ.get("SSHTUNE_RIG_DIR", Path.home() / "sshpilot-authrig"))
+pytestmark = pytest.mark.skipif(
+    os.environ.get("SSHTUNE_RIG") != "1" or not (RIG / "keys").is_dir(),
+    reason="needs the auth rig: SSHTUNE_RIG=1",
+)
+
+
+@pytest.fixture
+def rig(tmp_path):
+    for name in ("id_nopass", "id_pass"):
+        shutil.copy(RIG / "keys" / name, tmp_path / name)
+        (tmp_path / name).chmod(0o600)
+    known = tmp_path / "known_hosts"
+    known.write_text("".join(
+        line for line in (RIG / "known_hosts").read_text().splitlines(True)
+        if "2208" not in line
+    ))
+    config = tmp_path / "config"
+    config.write_text(f"""\
+Host rig-key
+  Port 2201
+Host rig-pass
+  Port 2202
+  IdentityFile {tmp_path}/id_pass
+Host rig-pw
+  Port 2203
+Host rig-jump
+  Port 2201
+  ProxyJump rig-key
+Host rig-refused
+  Port 2299
+Host rig-*
+  HostName 127.0.0.1
+  User pilot
+  UserKnownHostsFile {known}
+  GlobalKnownHostsFile /dev/null
+  IdentitiesOnly yes
+  IdentityFile {tmp_path}/id_nopass
+""")
+    return LocalBackend(config, TrustStore(tmp_path / "trust.json"))
+
+
+@pytest.mark.parametrize("host, outcome, legs", [
+    ("rig-key", t.OUTCOME_OK, 1),
+    ("rig-pass", t.OUTCOME_NEEDS_PASSPHRASE, 1),
+    ("rig-pw", t.OUTCOME_NEEDS_PASSWORD, 1),
+    ("rig-jump", t.OUTCOME_OK, 2),
+    ("rig-refused", t.OUTCOME_CONNECT_REFUSED, 0),
+])
+def test_quick_check(rig, host, outcome, legs):
+    text = rig.get_ssh_config_text().text
+    target = parse_target(host)
+    assert ct.readiness(rig, text, "", target, local=False).ready
+    launch = ct.prepare(rig, text, "")
+    try:
+        result = ct.run_quick_check(launch, target)
+    finally:
+        launch.cleanup()
+    assert result.outcome == outcome
+    assert len(result.trace.legs) == legs
+    # Trace lines name the user's file, not the private copy.
+    assert all(f == str(rig.store.root_path) for f, _l, _p in result.trace.config_applied[:1])
+
+
+def test_an_unsaved_draft_is_what_is_tested(rig):
+    text = rig.get_ssh_config_text().text.replace("Port 2201\nHost rig-pass", "Port 2299\nHost rig-pass")
+    launch = ct.prepare(rig, text, "")
+    try:
+        result = ct.run_quick_check(launch, parse_target("rig-key"))
+    finally:
+        launch.cleanup()
+    assert result.outcome == t.OUTCOME_CONNECT_REFUSED
