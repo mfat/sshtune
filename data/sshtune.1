@@ -1,0 +1,59 @@
+.TH SSHTUNE 1 "November 2026" "sshtune 0.1.0" "User Commands"
+.SH NAME
+sshtune \- edit, inspect and test OpenSSH client configuration
+.SH SYNOPSIS
+.B sshtune
+.RI [ CONFIG ...]
+.br
+.B sshtune check
+.RB [ \-F
+.IR CONFIG ]
+.RB [ \-l
+.IR USER ]
+.RB [ \-p
+.IR PORT ]
+.RB [ \-\-all ]
+.RB [ \-\-json ]
+.RB [ \-\-allow\-exec
+.IR COMMAND ]
+.RB [ \-\-trust ]
+.I HOST
+.br
+.B sshtune lint
+.RB [ \-F
+.IR CONFIG ]
+.RB [ \-\-json ]
+.RB [ \-\-strict ]
+.SH DESCRIPTION
+.B sshtune
+opens OpenSSH client configuration files (default
+.IR ~/.ssh/config )
+in an editor that shows, for any host, the values
+.BR ssh (1)
+uses and the line each one comes from, asked of the system's own OpenSSH.
+Nothing a configuration can run
+.RB ( "Match exec" ,
+.BR ProxyCommand ,
+.BR KnownHostsCommand ,
+.BR LocalCommand )
+runs until it is allowed.
+.SS check
+Prints what OpenSSH resolves for
+.I HOST
+and where each value comes from. Exit status: 0 evaluated; 1 the
+configuration could not be read; 2 OpenSSH rejects it; 3 it runs commands
+that are not allowed (nothing was run).
+.SS lint
+Reports what ssh would complain about: configuration files it refuses for
+their owner or permissions, Includes that match no file, missing key files,
+private keys others can read, lines OpenSSH rejects. Exit status: 0 no
+errors; 1 unreadable; 2 errors found (warnings too with
+.BR \-\-strict );
+3 OpenSSH's own check was skipped because of commands not allowed.
+.SH FILES
+.TP
+.I ~/.config/sshtune/trust.json
+Commands allowed per configuration.
+.SH SEE ALSO
+.BR ssh (1),
+.BR ssh_config (5)

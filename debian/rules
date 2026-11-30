@@ -1,0 +1,24 @@
+#!/usr/bin/make -f
+# Build with Meson, the upstream build system: it installs the launcher, the
+# Python package, desktop entry, metainfo, icons and the bundled gtkghostty.
+
+include /usr/share/dpkg/architecture.mk
+
+%:
+	dh $@ --with python3 --buildsystem=meson
+
+# The bundled gtkghostty in /usr/lib/<triplet>/sshtune is private to the
+# app: no shlibs file for it, its libraries go into Recommends rather than
+# Depends (no Test Terminal when it cannot load), and the unversioned .so
+# link is a development file nothing here uses. -l lets dpkg-shlibdeps find
+# the libghostty-vt copy it links to in that directory.
+PRIVATE_LIBDIR = usr/lib/$(DEB_HOST_MULTIARCH)/sshtune
+
+override_dh_makeshlibs:
+	dh_makeshlibs -X$(PRIVATE_LIBDIR)
+
+override_dh_shlibdeps:
+	dh_shlibdeps -l$(CURDIR)/debian/sshtune/$(PRIVATE_LIBDIR) -- -dRecommends
+
+execute_after_dh_auto_install:
+	rm -f debian/sshtune/$(PRIVATE_LIBDIR)/libgtkghostty-1.so

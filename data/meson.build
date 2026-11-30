@@ -31,3 +31,5 @@ install_data('icons/hicolor/scalable/apps/io.github.mfat.sshtune.svg',
   install_dir: datadir / 'icons' / 'hicolor' / 'scalable' / 'apps')
 install_data('icons/hicolor/symbolic/apps/io.github.mfat.sshtune-symbolic.svg',
   install_dir: datadir / 'icons' / 'hicolor' / 'symbolic' / 'apps')
+
+install_man('sshtune.1')

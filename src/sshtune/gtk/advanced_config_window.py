@@ -56,7 +56,6 @@ from ..core.advanced_config_model import (  # noqa: E402
     sample_hosts,
     DraftEditor,
     Refusal,
-    can_place,  # noqa: F401 - re-exported for callers and tests
 )
 from .advanced_config_raw_view import RawView  # noqa: E402
 from .advanced_config_sidebar import BlockSidebar, block_matches  # noqa: E402

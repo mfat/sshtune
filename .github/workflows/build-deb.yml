@@ -1,0 +1,110 @@
+name: Build Debian Package
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-deb:
+    # One build per architecture: the package carries the compiled gtkghostty
+    # library behind the Test Terminal. Built on Ubuntu 24.04 (GTK 4.14,
+    # libadwaita 1.5), the oldest toolkit sshtune supports.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Build deps come from debian/control itself, so this workflow cannot
+      # drift from what the packaging declares.
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y devscripts equivs lintian
+          sudo mk-build-deps --install --remove \
+            --tool 'apt-get -y --no-install-recommends' debian/control
+
+      - name: Extract version
+        id: version
+        run: echo "version=$(dpkg-parsechangelog -S Version)" >> "$GITHUB_OUTPUT"
+
+      # libghostty-vt for the bundled gtkghostty (meson option gtkghostty):
+      # the archive gtkghostty's CI builds and tests, pinned by checksum, so
+      # no Zig here.
+      - name: Fetch libghostty-vt
+        run: |
+          python3 packaging/libghostty-vt/build.py --prebuilt --prefix "$RUNNER_TEMP/ghostty-vt"
+          echo "PKG_CONFIG_PATH=$RUNNER_TEMP/ghostty-vt/lib/pkgconfig" >> "$GITHUB_ENV"
+
+      # dh --buildsystem=meson; meson test validates the desktop entry and
+      # the AppStream metainfo.
+      - name: Build package
+        run: dpkg-buildpackage -us -uc -b
+
+      - name: Collect packages
+        run: |
+          mkdir -p artifacts
+          find .. -maxdepth 1 -name 'sshtune_*.deb' -exec mv {} artifacts/ \;
+          ls -la artifacts/
+
+      - name: Verify package contents
+        run: |
+          set -eu
+          DEB=$(ls artifacts/sshtune_*.deb | head -1)
+          contents=$(dpkg-deb --contents "$DEB")
+          MULTIARCH=$(dpkg-architecture -qDEB_HOST_MULTIARCH)
+          for path in \
+            ./usr/bin/sshtune \
+            ./usr/share/applications/io.github.mfat.sshtune.desktop \
+            ./usr/share/metainfo/io.github.mfat.sshtune.metainfo.xml \
+            ./usr/share/icons/hicolor/scalable/apps/io.github.mfat.sshtune.svg \
+            ./usr/share/man/man1/sshtune.1.gz \
+            ./usr/lib/$MULTIARCH/sshtune/libgtkghostty-1.so.0 \
+            ./usr/lib/$MULTIARCH/sshtune/libghostty-vt.so.1 \
+            ./usr/lib/$MULTIARCH/sshtune/girepository-1.0/GtkGhostty-1.typelib \
+            ./usr/lib/$MULTIARCH/sshtune/licenses/libghostty-vt/LICENSE \
+          ; do
+            grep -q -e " $path\$" -e " $path -> " <<<"$contents" || { echo "::error::missing $path"; exit 1; }
+          done
+          for pattern in '__pycache__' 'tests/' 'subprojects/'; do
+            if grep -qE "$pattern" <<<"$contents"; then
+              echo "::error::$pattern should not ship in the .deb"; exit 1
+            fi
+          done
+
+      # The installed package, as a user gets it: the commands run and the
+      # Test Terminal widget loads from its private directory.
+      - name: Install and run
+        run: |
+          set -eu
+          sudo apt-get install -y ./artifacts/sshtune_*.deb
+          printf 'Host web\n  HostName 10.0.0.5\n' > "$RUNNER_TEMP/c.conf"
+          sshtune check -F "$RUNNER_TEMP/c.conf" web
+          sshtune lint -F "$RUNNER_TEMP/c.conf"
+          python3 -c "from sshtune.gtk.terminal_support import terminal_module; assert terminal_module() is not None"
+
+      - name: Lintian
+        run: lintian --tag-display-limit 0 artifacts/*.deb
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: debian-packages-${{ steps.version.outputs.version }}-${{ matrix.runner }}
+          path: artifacts/*.deb
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: artifacts/*.deb
+          generate_release_notes: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,48 @@
+Source: sshtune
+Section: net
+Priority: optional
+Maintainer: mFat <mah.fat@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               dh-python,
+               python3-all,
+               meson (>= 0.59),
+               ninja-build,
+               gettext,
+               desktop-file-utils,
+               appstream,
+               libgtk-4-bin,
+# gtkghostty (subprojects/gtkghostty), built into /usr/lib/<triplet>/sshtune
+# for the Test Terminal, where libghostty-vt is found (pkg-config).
+               pkgconf,
+               libgtk-4-dev,
+               gobject-introspection,
+               libgirepository1.0-dev
+Standards-Version: 4.7.0
+Homepage: https://github.com/mfat/sshtune
+Rules-Requires-Root: no
+X-Python3-Version: >= 3.10
+
+Package: sshtune
+# any: the Test Terminal's gtkghostty library is compiled into the package.
+Architecture: any
+Depends: ${python3:Depends},
+         ${misc:Depends},
+# libc6: the bundled libghostty-vt and gtkghostty need it; their other
+# libraries are Recommends (debian/rules).
+         libc6,
+         python3-gi,
+         gir1.2-gtk-4.0,
+         gir1.2-adw-1 (>= 1.5),
+         openssh-client
+# shlibs:Recommends: what the bundled gtkghostty links against. Recommended,
+# not required: where it cannot load, Test Terminal is not offered.
+# gir1.2-girepository-2.0: how PyGObject before 3.52 adds the bundled copy's
+# directory to its search paths. gir1.2-gtksource-5: highlighting in Raw.
+Recommends: ${shlibs:Recommends},
+            gir1.2-girepository-2.0,
+            gir1.2-gtksource-5
+Description: edit, inspect and test SSH client configuration
+ sshtune edits OpenSSH client configuration files as they are and shows what
+ ssh makes of them: for any host, the values ssh uses and the line each comes
+ from, asked of the system's own OpenSSH. It finds problems ssh would complain
+ about and tests connections, with a trace of each step.

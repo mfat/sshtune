@@ -1,0 +1,26 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
+            openssh-client bubblewrap python3-pytest python3-pyflakes \
+            meson ninja-build gettext desktop-file-utils appstream libgtk-4-bin
+      - name: Lint
+        run: python3 -m pyflakes src/sshtune tests
+      # GUI tests (tests/gui) and rig tests (tests/rig) skip unless asked for.
+      - name: Unit tests
+        run: python3 -m pytest -q tests
+      - name: meson test (desktop entry, metainfo)
+        run: |
+          meson setup _build -Dgtkghostty=disabled
+          meson test -C _build
