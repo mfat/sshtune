@@ -39,6 +39,15 @@ Open arbitrary roots with explicit user/system policy, recent roots, an explicit
 
 ## M3 — Connection testing
 
+**Done on Linux 2026-11-30** (Windows and macOS not yet verified).
+- Trace parser (`core/trace.py`) with fixtures from OpenSSH 8.9, 9.2, 10.2 and 10.6 against the auth rig.
+- Quick Check (`core/connection_test.py`): BatchMode, fresh connection (no multiplexing, forwards or LocalCommand), outcome in plain words, "Open Test Terminal" when only typing gets further.
+- Test Terminal: gtkghostty in its own window, trace panel beside it; all ssh diagnostics (jump hosts' too) to the log through `sh`, prompts in the terminal.
+- Everything the connection would run (ProxyCommand, KnownHostsCommand, LocalCommand, Match exec; jump hosts' included) waits for trust.
+- Verified against the auth rig: key, passphrase key, password, passphrase + one-time code, ProxyJump, refused, unknown name, unknown host key (answered no), changed host key, Stop. Rig tests: `SSHTUNE_RIG=1 pytest tests/rig`.
+- Found on the way: the bundled check-mark icon (also the Effective tab's) drew nothing under Adwaita, which lacks that icon; replaced.
+- Open: Windows (no `sh`: `-E`, hop diagnostics in the terminal), macOS, Flatpak (host PTY helper), trace fixtures from Win32-OpenSSH and macOS ssh.
+
 Trace parser with fixtures from several OpenSSH builds; Quick Check; then the Test Terminal window with its trace panel. Verified against a throwaway sshd: password, key with passphrase, one-time code, ProxyJump chain, unknown and changed host keys, and cancel. On Linux, Windows and macOS.
 
 ## M4 — Packaging and beta

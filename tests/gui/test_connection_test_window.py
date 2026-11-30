@@ -1,0 +1,107 @@
+"""Quick Check and Test Terminal windows (real GTK). The rig cases need
+the auth rig (SSHTUNE_RIG=1) and the terminal ones gtkghostty."""
+from __future__ import annotations
+
+import os
+import shutil
+from pathlib import Path
+
+import pytest
+
+from sshtune.core.target import parse_target
+
+RIG = Path(os.environ.get("SSHTUNE_RIG_DIR", Path.home() / "sshpilot-authrig"))
+needs_rig = pytest.mark.skipif(
+    os.environ.get("SSHTUNE_RIG") != "1" or not (RIG / "keys").is_dir(),
+    reason="needs the auth rig: SSHTUNE_RIG=1",
+)
+
+
+def _terminal_available():
+    from sshtune.gtk.terminal_support import terminal_module
+
+    return terminal_module() is not None
+
+
+@pytest.fixture
+def open_root(gtk_app, wait):
+    def open_(root):
+        window = gtk_app.open_root(str(root))
+        assert wait(lambda: window._loaded)
+        return window
+    return open_
+
+
+def _test(editor, app, mode, host):
+    from sshtune.gtk.connection_test_window import ConnectionTestWindow
+
+    window = ConnectionTestWindow(
+        editor, mode, parse_target(host), lambda: (editor.editor.text, editor._file))
+    window.set_application(app)
+    window.present()
+    window.start()
+    return window
+
+
+def test_a_proxycommand_waits_for_trust(gtk_app, tmp_path, open_root, wait):
+    root = tmp_path / "config"
+    root.write_text("Host web\n    HostName 127.0.0.1\n    ProxyCommand nc %h %p\n")
+    editor = open_root(root)
+    window = _test(editor, gtk_app, "quick", "web")
+    assert wait(lambda: window.banner.get_revealed())
+    assert "nc %h %p" in window.banner.get_title()
+    assert not window._running and window._launch is None
+
+
+@pytest.fixture
+def rig_root(tmp_path):
+    for name in ("id_nopass", "id_pass"):
+        shutil.copy(RIG / "keys" / name, tmp_path / name)
+        (tmp_path / name).chmod(0o600)
+    known = tmp_path / "known_hosts"
+    known.write_text("".join(l for l in (RIG / "known_hosts").read_text().splitlines(True)
+                             if "2208" not in l))
+    root = tmp_path / "config"
+    root.write_text(f"""\
+Host rig-pass
+  Port 2202
+  IdentityFile {tmp_path}/id_pass
+Host rig-jump
+  Port 2201
+  ProxyJump rig-key
+Host rig-key
+  Port 2201
+Host rig-*
+  HostName 127.0.0.1
+  User pilot
+  UserKnownHostsFile {known}
+  GlobalKnownHostsFile /dev/null
+  IdentitiesOnly yes
+  IdentityFile {tmp_path}/id_nopass
+""")
+    return root
+
+
+@needs_rig
+def test_quick_check_reads_the_connection(gtk_app, rig_root, open_root, wait):
+    editor = open_root(rig_root)
+    window = _test(editor, gtk_app, "quick", "rig-jump")
+    assert wait(lambda: window.again.get_sensitive() and not window._running, 40)
+    assert window.panel.outcome_label.get_label() == "Connected and logged in."
+    assert len(window._trace.legs) == 2
+
+
+@needs_rig
+@pytest.mark.skipif(not _terminal_available(), reason="needs gtkghostty")
+def test_the_terminal_asks_for_the_passphrase(gtk_app, rig_root, open_root, wait, pump):
+    editor = open_root(rig_root)
+    window = _test(editor, gtk_app, "terminal", "rig-pass")
+    text = lambda: (window.terminal.get_text() or "").lower()  # noqa: E731
+    assert wait(lambda: "passphrase" in text(), 25)
+    window._pty.write_data(b"pilotpass123\n")
+    assert wait(lambda: window._trace.outcome(finished=False) == "ok", 25)
+    assert "debug1" not in text()
+    window._pty.write_data(b"exit\n")
+    assert wait(lambda: not window._running, 20)
+    pump(0.3)
+    assert window._launch is None                 # the private copy is gone

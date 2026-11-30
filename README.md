@@ -16,14 +16,14 @@ sshtune is a planned standalone, cross-platform desktop application for editing,
 
 ## Status
 
-Milestone M2 (standalone app) done: open any configuration, see what ssh resolves for `user@host:port`, find problems ssh would complain about, and keep commands (`Match exec`) from running until you allow them. Next: connection testing. See the [roadmap](docs/roadmap.md).
+Milestone M2 (standalone app) done: open any configuration, see what ssh resolves for `user@host:port`, find problems ssh would complain about, and keep commands (`Match exec`) from running until you allow them. Connection testing works on Linux: Quick Check, and a Test Terminal with a trace of what the connection did. See the [roadmap](docs/roadmap.md).
 
 ## Running from source
 
 Needs Python 3.10+, PyGObject, GTK 4, libadwaita and GtkSourceView 5, and OpenSSH's `ssh` on the PATH.
 
 ```sh
-PYTHONPATH=src python3 -m sshtune path/to/config     # default: ~/.ssh/config
+scripts/run-dev.sh path/to/config                     # default: ~/.ssh/config; uses a local gtkghostty build
 PYTHONPATH=src python3 -m sshtune check web           # headless: what ssh resolves for "web"
 PYTHONPATH=src python3 -m sshtune lint                # headless: problems ssh would complain about
 python3 -m pytest tests

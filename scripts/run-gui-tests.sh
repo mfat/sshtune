@@ -5,6 +5,14 @@
 #   scripts/run-gui-tests.sh [pytest args]
 set -eu
 cd "$(dirname "$0")/.."
+# A locally built gtkghostty, for the Test Terminal tests (else they skip).
+GG="${GTKGHOSTTY_BUILD:-$HOME/GitHub/gtkghostty/_build-local/src}"
+VT="${LIBGHOSTTY_VT_LIB:-$HOME/.local/opt/ghostty-vt/lib}"
+if [ -f "$GG/GtkGhostty-1.typelib" ]; then
+    export GI_TYPELIB_PATH="$GG${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
+    export LD_LIBRARY_PATH="$GG:$VT${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+# The connection tests against the auth rig run with SSHTUNE_RIG=1.
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 exec env -u WAYLAND_DISPLAY GDK_BACKEND=x11 GSK_RENDERER=cairo \

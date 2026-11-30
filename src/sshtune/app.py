@@ -19,7 +19,9 @@ from . import __version__, i18n  # noqa: E402
 from .backend import LocalBackend  # noqa: E402
 from .core.store import display_name  # noqa: E402
 from .core.trust import root_key  # noqa: E402
+from .gtk import connection_test_messages as messages  # noqa: E402
 from .gtk.advanced_config_window import AdvancedConfigWindow  # noqa: E402
+from .gtk.terminal_support import terminal_module  # noqa: E402
 from .platform.paths import openssh_user_dir  # noqa: E402
 from .settings import Settings  # noqa: E402
 
@@ -48,6 +50,12 @@ class EditorWindow(AdvancedConfigWindow):
         allowed = Gio.SimpleAction.new("allowed-commands", None)
         allowed.connect("activate", lambda *_a: self.show_allowed_commands())
         actions.add_action(allowed)
+        for name, mode in (("quick-check", "quick"), ("test-terminal", "terminal")):
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", lambda *_a, m=mode: self.start_test(m))
+            actions.add_action(action)
+        if terminal_module() is None:
+            actions.lookup_action("test-terminal").set_enabled(False)
         self.insert_action_group("win", actions)
 
     @property
@@ -64,6 +72,31 @@ class EditorWindow(AdvancedConfigWindow):
         )
         self.menu_button.set_primary(True)
         header.pack_end(self.menu_button)
+        tests = Gio.Menu()
+        tests.append(_("Quick Check"), "win.quick-check")
+        tests.append(_("Test Terminal"), "win.test-terminal")
+        self.test_button = Gtk.MenuButton(
+            label=_("Test"), menu_model=tests,
+            tooltip_text=_("Connect to the host being checked, with this draft")
+            if terminal_module() is not None else messages.no_terminal_text(),
+        )
+        header.pack_end(self.test_button)
+
+    def start_test(self, mode: str) -> None:
+        """Test the host being checked with the draft as it is now."""
+        from .core.target import parse_target
+        from .gtk.connection_test_window import ConnectionTestWindow
+
+        target = parse_target(self.target_text())
+        if not target.host or any(c.isspace() for c in target.host):
+            self._toasts.add_toast(Adw.Toast.new(messages.no_host_text()))
+            return
+        window = ConnectionTestWindow(
+            self, mode, target, lambda: (self.editor.text, self._file),
+        )
+        window.set_application(self._app)
+        window.present()
+        window.start()
 
     def _host_dirty_changed(self) -> None:
         name = getattr(self, "_root_name", "")

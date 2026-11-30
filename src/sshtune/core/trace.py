@@ -228,6 +228,15 @@ class Trace:
 
     # -- what it comes to -------------------------------------------------------
 
+    def shown_legs(self) -> List[Leg]:
+        """The legs to show: those that reached their server, and the one
+        on its way (or stopped on its way) to the next."""
+        legs = list(self.legs)
+        upcoming = self._next
+        if upcoming.stages[RESOLVE] != NOT_REACHED or upcoming.stages[CONNECT] != NOT_REACHED:
+            legs.append(upcoming)
+        return legs
+
     @property
     def destination(self) -> Leg:
         """The leg that failed or the last one: the destination unless a
