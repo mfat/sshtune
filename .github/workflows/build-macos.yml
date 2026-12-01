@@ -120,7 +120,7 @@ jobs:
         run: packaging/macos/build-app.sh
 
       - name: Smoke-test the app
-        run: python3 scripts/verify-macos-app.py dist/sshtune.app --artifacts "$RUNNER_TEMP/smoke"
+        run: python3 scripts/verify-macos-app.py dist/sshtune.app --artifacts smoke
 
       - name: Upload
         if: always()
@@ -132,7 +132,7 @@ jobs:
             dist/*.dmg.sha256
             build-env.txt
             trace-macos-*.txt
-            ${{ runner.temp }}/smoke
+            smoke/
           if-no-files-found: ignore
 
       - name: Attach to the release

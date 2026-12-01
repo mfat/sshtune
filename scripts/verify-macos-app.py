@@ -43,10 +43,16 @@ def command_q(pid: int) -> None:
     import AppKit
     import Quartz
 
+    # The key goes to the frontmost app: wait until that is this one (the
+    # Intel runner is slow to switch).
     app = AppKit.NSRunningApplication.runningApplicationWithProcessIdentifier_(pid)
-    if app is not None:
+    end = time.monotonic() + 15
+    while app is not None and time.monotonic() < end:
         app.activateWithOptions_(AppKit.NSApplicationActivateIgnoringOtherApps)
-    time.sleep(1)
+        time.sleep(1)
+        if app.isActive():
+            break
+    log(f"frontmost: {bool(app is not None and app.isActive())}")
     for down in (True, False):
         event = Quartz.CGEventCreateKeyboardEvent(None, KEY_Q, down)
         Quartz.CGEventSetFlags(event, Quartz.kCGEventFlagMaskCommand)
@@ -101,11 +107,17 @@ def run(app: Path, artifacts: Path) -> None:
             raise SystemExit("the Test Terminal widget did not load (see app.log)")
 
         # 3. Quit.
-        command_q(proc.pid)
-        try:
-            code = proc.wait(timeout=30)
-        except subprocess.TimeoutExpired:
-            raise SystemExit("Cmd+Q did not quit within 30 s")
+        for attempt in range(3):
+            command_q(proc.pid)
+            try:
+                code = proc.wait(timeout=20)
+                break
+            except subprocess.TimeoutExpired:
+                log(f"still running after Cmd+Q #{attempt + 1}")
+        else:
+            subprocess.run(["screencapture", "-x", str(artifacts / "after-quit.png")],
+                           check=False, timeout=30)
+            raise SystemExit("Cmd+Q did not quit (three tries)")
         if code != 0:
             raise SystemExit(f"the app exited with {code}")
         log("quit with exit 0")
