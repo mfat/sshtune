@@ -59,7 +59,7 @@ Host rig-*
   GlobalKnownHostsFile /dev/null
   IdentitiesOnly yes
   IdentityFile {tmp_path}/id_nopass
-""")
+""", newline="\n")
     return LocalBackend(config, TrustStore(tmp_path / "trust.json"))
 
 

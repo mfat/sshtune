@@ -135,6 +135,16 @@ class Launch:
     def real_path(self, path: str) -> str:
         return self.real.get(os.path.abspath(path), path)
 
+    def name_real_files(self, line: str) -> str:
+        """*line* of ssh's log with the copies' paths replaced by the files
+        they stand for. Win32-OpenSSH logs paths with every backslash
+        doubled: that spelling is replaced too, keeping it doubled."""
+        for path, real in self.real.items():
+            if "\\" in path:
+                line = line.replace(path.replace("\\", "\\\\"), real.replace("\\", "\\\\"))
+            line = line.replace(path, real)
+        return line
+
     def cleanup(self) -> None:
         shutil.rmtree(self.directory, ignore_errors=True)
 
@@ -248,9 +258,7 @@ def run_quick_check(
     guard.start()
     assert process.stderr is not None
     for line in process.stderr:
-        line = line.rstrip("\n")
-        for path, real in launch.real.items():
-            line = line.replace(path, real)
+        line = launch.name_real_files(line.rstrip("\n"))
         trace.feed(line)
         if on_line is not None:
             on_line(line)

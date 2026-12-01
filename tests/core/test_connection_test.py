@@ -8,6 +8,7 @@ import pytest
 
 from sshtune.backend import LocalBackend
 from sshtune.core import connection_test as ct
+from sshtune.core import trace as t
 from sshtune.core.target import parse_target
 from sshtune.core.trust import TrustStore
 
@@ -89,3 +90,18 @@ def test_the_environment_has_no_askpass(monkeypatch):
     monkeypatch.setenv("SSH_ASKPASS_REQUIRE", "force")
     env = ct.ssh_environment()
     assert "SSH_ASKPASS" not in env and "SSH_ASKPASS_REQUIRE" not in env
+
+
+def test_log_lines_name_the_users_files_also_in_win32_spelling():
+    """Seen on the Windows runner: Win32-OpenSSH doubles the backslashes of
+    the private copy's path, so the plain replacement never matched and
+    trace lines named the copy."""
+    launch = ct.Launch(r"C:\T\sshtune-test-1", r"C:\T\sshtune-test-1\config",
+                       {r"C:\T\sshtune-test-1\config": r"C:\Users\me\.ssh\config"})
+    doubled = r"debug1: C:\\T\\sshtune-test-1\\config line 1: Applying options for web"
+    assert launch.name_real_files(doubled) == \
+        r"debug1: C:\\Users\\me\\.ssh\\config line 1: Applying options for web"
+    plain = "debug1: Reading configuration data C:\\T\\sshtune-test-1\\config"
+    assert launch.name_real_files(plain).endswith("C:\\Users\\me\\.ssh\\config")
+    trace = t.parse("OpenSSH_for_Windows_9.5p2, LibreSSL 3.8.2\n" + launch.name_real_files(doubled))
+    assert trace.config_applied == [(r"C:\Users\me\.ssh\config", 1, "web")]

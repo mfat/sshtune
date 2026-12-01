@@ -85,7 +85,7 @@ Host rig-*
   GlobalKnownHostsFile /dev/null
   IdentitiesOnly yes
   IdentityFile {tmp_path}/id_nopass
-""")
+""", newline="\n")
     return root
 
 
@@ -105,10 +105,10 @@ def test_the_terminal_asks_for_the_passphrase(gtk_app, rig_root, open_root, wait
     window = _test(editor, gtk_app, "terminal", "rig-pass")
     text = lambda: (window.terminal.get_text() or "").lower()  # noqa: E731
     assert wait(lambda: "passphrase" in text(), 25)
-    window._pty.write_data(b"pilotpass123\n")
+    window._pty.write_data(b"pilotpass123\r")      # Enter, as a keyboard sends it (ConPTY needs it)
     assert wait(lambda: window._trace.outcome(finished=False) == "ok", 25)
     assert "debug1" not in text()
-    window._pty.write_data(b"exit\n")
+    window._pty.write_data(b"exit\r")
     assert wait(lambda: not window._running, 20)
     pump(0.3)
     assert window._launch is None                 # the private copy is gone

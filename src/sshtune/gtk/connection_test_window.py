@@ -343,8 +343,7 @@ class ConnectionTestWindow(Adw.Window):
             else:
                 lines = lines[:-1]
             if self._launch is not None:
-                for path, real in self._launch.real.items():
-                    lines = [line.replace(path, real) for line in lines]
+                lines = [self._launch.name_real_files(line) for line in lines]
             for line in lines:
                 self._trace.feed(line)
             self.panel.show(self._trace, messages.outcome_text(
