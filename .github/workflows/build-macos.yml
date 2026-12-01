@@ -119,8 +119,17 @@ jobs:
       - name: Build the app
         run: packaging/macos/build-app.sh
 
-      - name: Smoke-test the app
-        run: python3 scripts/verify-macos-app.py dist/sshtune.app --artifacts smoke
+      # As on a Mac without Homebrew: the Cellar moved away breaks every
+      # Homebrew library, so the app can only use what it carries. The
+      # script runs on the system's Python for the same reason.
+      - name: Smoke-test the app, with Homebrew out of reach
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -m pip install --user -q pyobjc-framework-Quartz pyobjc-framework-Cocoa
+          CELLAR="$(brew --prefix)/Cellar"
+          sudo mv "$CELLAR" "$CELLAR.off"
+          trap 'sudo mv "$CELLAR.off" "$CELLAR"' EXIT
+          /usr/bin/python3 scripts/verify-macos-app.py dist/sshtune.app --artifacts smoke
 
       - name: Upload
         if: always()
