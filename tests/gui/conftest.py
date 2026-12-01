@@ -52,8 +52,13 @@ def _pump(seconds: float) -> None:
         time.sleep(0.01)
 
 
+#: Slower machines (the hosted macOS runners: the first window takes many
+#: seconds there) stretch every wait; CI sets SSHTUNE_GUI_WAIT_SCALE.
+_SCALE = float(os.environ.get("SSHTUNE_GUI_WAIT_SCALE", "1"))
+
+
 def _wait(condition, seconds: float = 15) -> bool:
-    end = time.monotonic() + seconds
+    end = time.monotonic() + seconds * _SCALE
     while time.monotonic() < end:
         if condition():
             return True
