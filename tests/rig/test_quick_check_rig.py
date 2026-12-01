@@ -15,6 +15,10 @@ from sshtune.core.target import parse_target
 from sshtune.core.trust import TrustStore
 
 RIG = Path(os.environ.get("SSHTUNE_RIG_DIR", Path.home() / "sshpilot-authrig"))
+#: scripts/local-sshd-rig.py logs in as the user running it.
+RIG_USER = os.environ.get("SSHTUNE_RIG_USER", "pilot")
+#: ... and may sit on other ports (--port-offset) beside the real rig.
+PORT_OFFSET = int(os.environ.get("SSHTUNE_RIG_PORT_OFFSET", "0"))
 pytestmark = pytest.mark.skipif(
     os.environ.get("SSHTUNE_RIG") != "1" or not (RIG / "keys").is_dir(),
     reason="needs the auth rig: SSHTUNE_RIG=1",
@@ -34,20 +38,20 @@ def rig(tmp_path):
     config = tmp_path / "config"
     config.write_text(f"""\
 Host rig-key
-  Port 2201
+  Port {2201 + PORT_OFFSET}
 Host rig-pass
-  Port 2202
+  Port {2202 + PORT_OFFSET}
   IdentityFile {tmp_path}/id_pass
 Host rig-pw
-  Port 2203
+  Port {2203 + PORT_OFFSET}
 Host rig-jump
-  Port 2201
+  Port {2201 + PORT_OFFSET}
   ProxyJump rig-key
 Host rig-refused
-  Port 2299
+  Port {2299 + PORT_OFFSET}
 Host rig-*
   HostName 127.0.0.1
-  User pilot
+  User {RIG_USER}
   UserKnownHostsFile {known}
   GlobalKnownHostsFile /dev/null
   IdentitiesOnly yes
@@ -79,7 +83,8 @@ def test_quick_check(rig, host, outcome, legs):
 
 
 def test_an_unsaved_draft_is_what_is_tested(rig):
-    text = rig.get_ssh_config_text().text.replace("Port 2201\nHost rig-pass", "Port 2299\nHost rig-pass")
+    text = rig.get_ssh_config_text().text.replace(
+        f"Port {2201 + PORT_OFFSET}\nHost rig-pass", f"Port {2299 + PORT_OFFSET}\nHost rig-pass")
     launch = ct.prepare(rig, text, "")
     try:
         result = ct.run_quick_check(launch, parse_target("rig-key"))

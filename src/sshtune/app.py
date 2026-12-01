@@ -22,6 +22,7 @@ from .core.trust import root_key  # noqa: E402
 from .gtk import connection_test_messages as messages  # noqa: E402
 from .gtk.advanced_config_window import AdvancedConfigWindow  # noqa: E402
 from .gtk.terminal_support import terminal_module  # noqa: E402
+from .platform.detect import is_macos  # noqa: E402
 from .platform.paths import openssh_user_dir  # noqa: E402
 from .settings import Settings  # noqa: E402
 
@@ -183,10 +184,12 @@ class SshtuneApplication(Adw.Application):
         self._settings = Settings()
         Gtk.Window.set_default_icon_name(APP_ID if APP_ID == "io.github.mfat.sshtune"
                                          else "io.github.mfat.sshtune")
-        self._add_action("open", self._on_open, ["<Control>o"])
+        # Cmd on macOS, as every Mac app; GTK names it Meta there.
+        primary = "<Meta>" if is_macos() else "<Control>"
+        self._add_action("open", self._on_open, [f"{primary}o"])
         self._add_action("open-default", lambda *_a: self.open_root(default_root()))
         self._add_action("about", self._on_about)
-        self._add_action("quit", lambda *_a: self._quit(), ["<Control>q"])
+        self._add_action("quit", lambda *_a: self._quit(), [f"{primary}q"])
         recent = Gio.SimpleAction.new("open-recent", GLib.VariantType.new("s"))
         recent.connect("activate", lambda _a, value: self.open_root(value.get_string()))
         self.add_action(recent)

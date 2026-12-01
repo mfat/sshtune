@@ -24,6 +24,7 @@ from ..core import connection_test as ct  # noqa: E402
 from ..core import trace as t  # noqa: E402
 from ..core.target import Target  # noqa: E402
 from . import connection_test_messages as messages  # noqa: E402
+from ..platform.detect import is_macos  # noqa: E402
 from ..platform.flatpak import in_flatpak  # noqa: E402
 from .terminal_support import terminal_module  # noqa: E402
 
@@ -407,8 +408,10 @@ class ConnectionTestWindow(Adw.Window):
     def _add_terminal_keys(self) -> None:
         keys = Gtk.ShortcutController(scope=Gtk.ShortcutScope.MANAGED)
         keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-        for accel, method in (("<Control><Shift>c", self.terminal.copy_clipboard),
-                              ("<Control><Shift>v", self.terminal.paste_clipboard)):
+        # Cmd+C / Cmd+V on macOS (Ctrl+C there belongs to the remote side).
+        copy, paste = ("<Meta>c", "<Meta>v") if is_macos() else ("<Control><Shift>c", "<Control><Shift>v")
+        for accel, method in ((copy, self.terminal.copy_clipboard),
+                              (paste, self.terminal.paste_clipboard)):
             keys.add_shortcut(Gtk.Shortcut.new(
                 Gtk.ShortcutTrigger.parse_string(accel),
                 Gtk.CallbackAction.new(lambda *_a, m=method: (m(), True)[1])))

@@ -11,6 +11,10 @@ import pytest
 from sshtune.core.target import parse_target
 
 RIG = Path(os.environ.get("SSHTUNE_RIG_DIR", Path.home() / "sshpilot-authrig"))
+#: scripts/local-sshd-rig.py logs in as the user running it.
+RIG_USER = os.environ.get("SSHTUNE_RIG_USER", "pilot")
+#: ... and may sit on other ports (--port-offset) beside the real rig.
+PORT_OFFSET = int(os.environ.get("SSHTUNE_RIG_PORT_OFFSET", "0"))
 needs_rig = pytest.mark.skipif(
     os.environ.get("SSHTUNE_RIG") != "1" or not (RIG / "keys").is_dir(),
     reason="needs the auth rig: SSHTUNE_RIG=1",
@@ -64,16 +68,16 @@ def rig_root(tmp_path):
     root = tmp_path / "config"
     root.write_text(f"""\
 Host rig-pass
-  Port 2202
+  Port {2202 + PORT_OFFSET}
   IdentityFile {tmp_path}/id_pass
 Host rig-jump
-  Port 2201
+  Port {2201 + PORT_OFFSET}
   ProxyJump rig-key
 Host rig-key
-  Port 2201
+  Port {2201 + PORT_OFFSET}
 Host rig-*
   HostName 127.0.0.1
-  User pilot
+  User {RIG_USER}
   UserKnownHostsFile {known}
   GlobalKnownHostsFile /dev/null
   IdentitiesOnly yes
