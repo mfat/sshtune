@@ -13,7 +13,7 @@ from sshtune import i18n
 
 ROOT = Path(__file__).resolve().parents[1]
 PO = ROOT / "po"
-LANGS = (PO / "LINGUAS").read_text().split()
+LANGS = (PO / "LINGUAS").read_text(encoding="utf-8").split()
 PLACEHOLDER = re.compile(r"\{[a-z_]+\}")
 
 
@@ -56,10 +56,10 @@ def test_the_compiled_catalogue_matches(lang):
 
 
 def test_every_file_with_text_is_extracted():
-    listed = set((PO / "POTFILES").read_text().split())
+    listed = set((PO / "POTFILES").read_text(encoding="utf-8").split())
     calls = re.compile(r"\b(?:_|ngettext|N_)\(")
     missing = [str(path.relative_to(ROOT)) for path in (ROOT / "src" / "sshtune").rglob("*.py")
-               if calls.search(path.read_text()) and str(path.relative_to(ROOT)) not in listed]
+               if calls.search(path.read_text(encoding="utf-8")) and str(path.relative_to(ROOT)) not in listed]
     assert not missing
 
 
