@@ -5,6 +5,7 @@
 
 1. sshtune-cli.exe ``check`` and ``lint`` run (the headless core, with the
    system's ssh) on a scratch configuration.
+   The Test Terminal's log relay runs from it too.
 2. The app opens a window on it, and its log says the Test Terminal widget
    (gtkghostty) loaded from the bundle. The console exe runs the app here,
    for its log; sshtune.exe is the same program without a console.
@@ -73,6 +74,17 @@ def run(app: Path, artifacts: Path) -> None:
     log(f"lint: exit {out.returncode}\n{out.stdout}{out.stderr}")
     if out.returncode not in (0, 1):     # 1: findings (ACLs on a scratch file); 2+: broken
         raise SystemExit("lint failed to run")
+
+    # The Test Terminal's relay: ssh's stderr to a log that can be read while
+    # it runs (platform/ssh_log_relay.py), from the console exe.
+    relay_log = scratch / "relay.log"
+    out = subprocess.run([str(cli), "_ssh-log", str(relay_log), "--",
+                          "cmd", "/c", "echo shown & echo logged 1>&2 & exit 5"],
+                         env=env, capture_output=True, text=True, timeout=60)
+    logged = relay_log.read_text(errors="replace") if relay_log.exists() else ""
+    log(f"relay: exit {out.returncode}, stdout {out.stdout.strip()!r}, log {logged.strip()!r}")
+    if out.returncode != 5 or "shown" not in out.stdout or logged.strip() != "logged":
+        raise SystemExit("the ssh log relay does not work in the bundle")
 
     artifacts.mkdir(parents=True, exist_ok=True)
     app_log = artifacts / "app.log"

@@ -12,7 +12,7 @@ as a launch reads the saved file (``write_draft_for_launch``), passed with
 * **Test Terminal**: ``ssh -v`` in a terminal, where ``ssh`` asks what it
   needs itself. Its diagnostics go to a log the trace panel reads: through
   ``sh`` on POSIX, so the jump hosts' ``ssh`` logs there too (``-E`` only
-  moves the first process's); with ``-E`` on Windows.
+  moves the first process's); through sshtune's relay on Windows.
 
 Host keys are checked as the configuration says; sshtune adds nothing that
 weakens that, and stores no secret. Commands the connection would run
@@ -202,10 +202,14 @@ def terminal_ssh_argv(launch: Launch, target: Target, ssh: str = "ssh") -> List[
 def terminal_argv(launch: Launch, target: Target, log: str, ssh: str = "ssh") -> List[str]:
     """The Test Terminal's command. POSIX: ssh's diagnostics, its jump
     hosts' included, go to *log* through sh (arguments passed as positional
-    parameters: nothing is quoted into a shell line). Windows: ``-E``."""
+    parameters: nothing is quoted into a shell line). Windows: through
+    sshtune's own relay (platform/ssh_log_relay.py), as ``-E`` keeps the log
+    unreadable until ssh exits there."""
     ssh_args = [ssh, "-F", launch.config, "-v", *target.ssh_args()]
     if os.name == "nt":
-        return [ssh, "-E", log, *ssh_args[1:]]
+        from ..platform.ssh_log_relay import relay_argv
+
+        return relay_argv(log, ssh_args)
     return ["/bin/sh", "-c", 'log=$1; shift; exec "$@" 2>>"$log"', "sshtune-test", log,
             *ssh_args]
 

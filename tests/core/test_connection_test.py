@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 
 import pytest
 
@@ -105,3 +106,20 @@ def test_log_lines_name_the_users_files_also_in_win32_spelling():
     assert launch.name_real_files(plain).endswith("C:\\Users\\me\\.ssh\\config")
     trace = t.parse("OpenSSH_for_Windows_9.5p2, LibreSSL 3.8.2\n" + launch.name_real_files(doubled))
     assert trace.config_applied == [(r"C:\Users\me\.ssh\config", 1, "web")]
+
+
+def test_the_windows_relay_logs_stderr_and_passes_the_rest(tmp_path):
+    """The Test Terminal's ssh on Windows (platform/ssh_log_relay.py): its
+    stderr goes to a log that can be read while it runs, the terminal keeps
+    the rest, and its exit status comes back. Runs anywhere."""
+    from sshtune.platform.ssh_log_relay import relay_argv
+
+    log = tmp_path / "ssh.log"
+    child = [sys.executable, "-c",
+             "import sys; print('remote output'); sys.stdout.flush(); "
+             "sys.stderr.write('debug1: Authenticating to h:22 as u\\n'); sys.exit(7)"]
+    result = subprocess.run(relay_argv(str(log), child), capture_output=True, text=True,
+                            cwd=tmp_path, timeout=60)
+    assert result.returncode == 7
+    assert "remote output" in result.stdout and "debug1" not in result.stdout + result.stderr
+    assert log.read_text() == "debug1: Authenticating to h:22 as u\n"
