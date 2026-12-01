@@ -4,6 +4,9 @@
 
 sshtune is a standalone desktop application for editing, inspecting, testing and troubleshooting OpenSSH client configuration files. It builds on the advanced configuration editor developed in [SSH Pilot](https://github.com/mfat/sshpilot).
 
+![Uploading Screenshot From 2026-11-27 11-56-22.png…]()
+
+
 ## Goals
 
 - Edit native OpenSSH configurations without converting them to a proprietary format.
