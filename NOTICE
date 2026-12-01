@@ -45,4 +45,6 @@ libghostty-vt (MIT), with its licence under <libdir>/sshtune/licenses.
 
 src/sshtune/private_gi.py is copied from SSH Pilot, and so is the macOS
 bundling: packaging/macos/ (dylib_closure.py, the spec and runtime hook,
-adapted from packaging/pyinstaller/).
+adapted from packaging/pyinstaller/), and the Windows
+build: scripts/fetch-gtk.py, packaging/windows/ (spec, build.ps1,
+verify_bundle.py, installer.nsi), scripts/update-gtkghostty.sh.

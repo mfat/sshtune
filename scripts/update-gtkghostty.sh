@@ -1,20 +1,31 @@
 #!/bin/sh
-# Update the gtkghostty widget that sshtune bundles to a release tag.
+# Update the gtkghostty widget that sshtune ships, everywhere, to a release tag.
 #
 #   scripts/update-gtkghostty.sh vX.Y.Z
-#   scripts/update-gtkghostty.sh --commit <full-sha>    # trying an untagged commit
 #
-# Replaces subprojects/gtkghostty with that ref's source (vendored, not
-# fetched at build time: offline builders such as Flathub cannot download).
-# Only what the build needs is kept: the library sources and the licences.
-# tests/test_gtkghostty_pin.py fails while an untagged commit is vendored.
-# The Windows zip pin (as SSH Pilot's scripts/fetch-gtk.py) joins this when
-# sshtune's Windows packaging exists.
+# 1. Replaces the copy in subprojects/gtkghostty with that tag's source. The
+#    Linux packages and the macOS app build it (meson option gtkghostty;
+#    scripts/build-gtkghostty.sh) where libghostty-vt is
+#    available. It is vendored rather than fetched because offline builders
+#    (Flathub) cannot download. Only what the build needs is kept: the
+#    library sources and the licences.
+# 2. Pins the Windows build (scripts/fetch-gtk.py) to the same release's
+#    prebuilt zip, which gtkghostty's CI attaches to the tag. Tag, wait for
+#    that CI run, then run this.
+#
+# tests/test_gtkghostty_pin.py fails when the two disagree.
+#
+#   scripts/update-gtkghostty.sh --commit <full-sha>
+#
+# vendors an untagged commit instead, for trying a change before release; it
+# leaves the Windows pin alone, and the test then fails until a tag is used.
 set -eu
 
 URL=https://github.com/mfat/gtkghostty
+REPO=mfat/gtkghostty
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DEST=$ROOT/subprojects/gtkghostty
+FETCH_GTK=$ROOT/scripts/fetch-gtk.py
 
 usage() { echo "usage: $0 vX.Y.Z | --commit <full-sha>" >&2; exit 2; }
 
@@ -29,6 +40,29 @@ fi
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
+
+# The Windows zip first: if the release has none yet, change nothing.
+if [ -n "$TAG" ]; then
+    VERSION=${TAG#v}
+    GVSBUILD=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' "$FETCH_GTK")
+    ASSET=gtkghostty-$VERSION-gvsbuild-$GVSBUILD-x64.zip
+    if ! curl -fsSL -o "$TMP/$ASSET" "$URL/releases/download/$TAG/$ASSET"; then
+        echo "error: $TAG has no $ASSET yet." >&2
+        echo "Its CI attaches it when the windows-gvsbuild job finishes:" >&2
+        echo "  gh run list -R $REPO --branch $TAG" >&2
+        exit 1
+    fi
+    SHA256=$(sha256sum "$TMP/$ASSET" | cut -d' ' -f1)
+    # The zip's own checksum file, published by the same CI job.
+    if curl -fsSL -o "$TMP/$ASSET.sha256" "$URL/releases/download/$TAG/$ASSET.sha256"; then
+        PUBLISHED=$(cut -d' ' -f1 "$TMP/$ASSET.sha256" | tr 'A-F' 'a-f')
+        if [ "$PUBLISHED" != "$SHA256" ]; then
+            echo "error: $ASSET checksum $SHA256 does not match the published $PUBLISHED" >&2
+            exit 1
+        fi
+    fi
+fi
+
 git -C "$TMP" init -q src
 git -C "$TMP/src" fetch -q --depth 1 "$URL" "$REF"
 COMMIT=$(git -C "$TMP/src" rev-parse 'FETCH_HEAD^{commit}')
@@ -42,3 +76,12 @@ mv "$TMP/gtkghostty" "$DEST"
 # url / commit / tag ("" for an untagged commit); read by the pin test.
 printf '%s\n%s\n%s\n' "$URL" "$COMMIT" "$TAG" > "$DEST/VENDORED"
 echo "subprojects/gtkghostty now at ${TAG:-$COMMIT} ($COMMIT)"
+
+if [ -n "$TAG" ]; then
+    sed -i -e "s/^GTKGHOSTTY_VERSION = \".*\"$/GTKGHOSTTY_VERSION = \"$VERSION\"/" \
+           -e "s/^GTKGHOSTTY_SHA256: str | None = \".*\"$/GTKGHOSTTY_SHA256: str | None = \"$SHA256\"/" \
+           "$FETCH_GTK"
+    echo "scripts/fetch-gtk.py now pins $ASSET ($SHA256)"
+else
+    echo "Windows pin unchanged (scripts/fetch-gtk.py); tag a release before shipping."
+fi

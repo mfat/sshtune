@@ -38,7 +38,9 @@ PORTS = {
 
 
 def _sshd() -> str:
-    for path in ("/usr/sbin/sshd", "/usr/local/sbin/sshd"):
+    system_root = os.environ.get("SystemRoot", r"C:\Windows")
+    for path in ("/usr/sbin/sshd", "/usr/local/sbin/sshd",
+                 os.path.join(system_root, "System32", "OpenSSH", "sshd.exe")):
         if os.access(path, os.X_OK):
             return path
     found = shutil.which("sshd")
@@ -51,6 +53,19 @@ def _keygen(path: Path, passphrase: str = "") -> None:
     if not path.exists():
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", passphrase,
                         "-C", "sshtune-rig", "-f", str(path)], check=True)
+
+
+def _cfg(path: Path) -> str:
+    """A path as sshd_config takes it (forward slashes on Windows too)."""
+    return path.as_posix()
+
+
+def _port_open(port: int) -> bool:
+    import socket
+
+    with socket.socket() as sock:
+        sock.settimeout(0.5)
+        return sock.connect_ex(("127.0.0.1", port)) == 0
 
 
 def up(root: Path, offset: int = 0) -> None:
@@ -73,34 +88,51 @@ def up(root: Path, offset: int = 0) -> None:
     (root / "offset").write_text(str(offset))
 
     sshd = _sshd()
+    windows = sys.platform == "win32"
     for port, auth in PORTS.items():
         conf = root / f"sshd-{port}.conf"
         conf.write_text(
             f"Port {port + offset}\nListenAddress 127.0.0.1\n"
-            f"HostKey {root / 'host_key'}\nPidFile {root / f'sshd-{port}.pid'}\n"
-            f"AuthorizedKeysFile {root / f'authorized_keys-{port}'}\n"
+            f"HostKey {_cfg(root / 'host_key')}\n"
+            + ("" if windows else f"PidFile {_cfg(root / f'sshd-{port}.pid')}\nUsePAM no\n")
+            + f"AuthorizedKeysFile {_cfg(root / f'authorized_keys-{port}')}\n"
             # The rig folder is a scratch folder (often /tmp): its modes say
             # nothing about the user's home.
-            "StrictModes no\nUsePAM no\nKbdInteractiveAuthentication no\n"
+            "StrictModes no\nKbdInteractiveAuthentication no\n"
             "AllowTcpForwarding yes\nPermitTTY yes\nLogLevel VERBOSE\n" + auth)
-        subprocess.run([sshd, "-f", str(conf), "-E", str(root / f"sshd-{port}.log")], check=True)
-    for port in PORTS:                      # sshd forks; wait for its pid file
-        pid = root / f"sshd-{port}.pid"
-        for _ in range(50):
-            if pid.exists():
+        command = [sshd, "-f", str(conf), "-E", str(root / f"sshd-{port}.log")]
+        if windows:
+            # Windows' sshd stays in the foreground and writes no pid file.
+            flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+            child = subprocess.Popen(command, creationflags=flags, stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            (root / f"sshd-{port}.pid").write_text(str(child.pid))
+        else:
+            subprocess.run(command, check=True)       # forks; writes its pid file
+    for port in PORTS:
+        for _ in range(100):
+            if _port_open(port + offset):
                 break
             time.sleep(0.1)
         else:
-            raise SystemExit(f"sshd on {port} did not start; see {root}/sshd-{port}.log")
-    print(f"export SSHTUNE_RIG=1 SSHTUNE_RIG_DIR={root} SSHTUNE_RIG_USER={getpass.getuser()}"
-          f" SSHTUNE_RIG_PORT_OFFSET={offset}")
+            raise SystemExit(f"sshd on {port + offset} did not start; see {root}/sshd-{port}.log")
+    variables = {"SSHTUNE_RIG": "1", "SSHTUNE_RIG_DIR": str(root),
+                 "SSHTUNE_RIG_USER": getpass.getuser(), "SSHTUNE_RIG_PORT_OFFSET": str(offset)}
+    if os.environ.get("GITHUB_ENV"):           # for the CI job's later steps
+        with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+            env_file.writelines(f"{key}={value}\n" for key, value in variables.items())
+    print("export " + " ".join(f"{key}={value}" for key, value in variables.items()))
 
 
 def down(root: Path) -> None:
     for port in PORTS:
         pid = root / f"sshd-{port}.pid"
         try:
-            os.kill(int(pid.read_text().strip()), signal.SIGTERM)
+            number = int(pid.read_text().strip())
+            if sys.platform == "win32":
+                subprocess.run(["taskkill", "/F", "/PID", str(number)], capture_output=True)
+            else:
+                os.kill(number, signal.SIGTERM)
         except (OSError, ValueError):
             pass
         pid.unlink(missing_ok=True)

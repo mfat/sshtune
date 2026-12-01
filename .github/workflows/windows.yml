@@ -1,0 +1,127 @@
+name: Windows
+
+# Tests sshtune on Windows (python.org Python + gvsbuild GTK 4; unit tests,
+# connection tests against Windows' own sshd, real-GTK window tests), then
+# builds the app folder, the installer and a portable zip and smoke-tests the
+# bundle. Tags attach the installer and zip to their release.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['README.md', 'docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"      # the gvsbuild wheels are cp314
+
+      # Pinned by version and SHA-256 in fetch-gtk.py: its contents are the key.
+      - name: Cache GTK runtime
+        uses: actions/cache@v4
+        with:
+          path: vendor/*.zip
+          key: gvsbuild-${{ hashFiles('scripts/fetch-gtk.py') }}
+
+      - name: GTK 4 and gtkghostty
+        run: |
+          python scripts/fetch-gtk.py
+          Get-Content vendor\gtk\VERSION
+          "$PWD\vendor\gtk\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Python packages
+        run: |
+          python -m pip install --upgrade pip
+          $wheels = Get-ChildItem vendor\gtk\wheels -Filter *.whl | Where-Object { $_.Name -match "^(pygobject|pycairo)-.*-cp314-" }
+          python -m pip install $wheels.FullName
+          python -m pip install pytest pyflakes PyInstaller
+          ssh -V
+
+      - name: Lint and unit tests
+        run: |
+          python -m pyflakes src/sshtune tests
+          python -m pytest -q -rs tests
+
+      # Windows' own sshd, as this user on 127.0.0.1 (its variables go to
+      # the later steps through GITHUB_ENV).
+      - name: Start the local sshd rig
+        if: success() || failure()
+        run: python scripts/local-sshd-rig.py up "$env:RUNNER_TEMP\rig"
+
+      - name: Connection tests
+        if: success() || failure()
+        run: python -m pytest -q -rs tests/rig
+
+      - name: Window tests
+        if: success() || failure()
+        env:
+          SSHTUNE_GUI_TESTS: "1"
+          SSHTUNE_GUI_WAIT_SCALE: "4"
+          SSHTUNE_APP_ID: io.github.mfat.sshtune.Tests
+        run: python -m pytest -q -rs --durations=0 tests/gui
+
+      # Win32-OpenSSH's -v logs for the trace parser's fixtures.
+      - name: Capture ssh traces
+        if: success() || failure()
+        run: python scripts/capture-trace-fixtures.py trace-fixtures/windows
+
+      - name: Stop the rig
+        if: always()
+        run: python scripts/local-sshd-rig.py down "$env:RUNNER_TEMP\rig"
+
+      - name: Install NSIS
+        if: success() || failure()
+        run: |
+          $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          foreach ($attempt in 1..4) {
+            choco install nsis --no-progress -y
+            if (Test-Path $makensis) { exit 0 }
+            Start-Sleep -Seconds (15 * $attempt)
+          }
+          throw "NSIS did not install after 4 attempts"
+
+      - name: Build the app, installer and portable zip
+        if: success() || failure()
+        run: |
+          $env:PATH = "${env:ProgramFiles(x86)}\NSIS;$env:PATH"
+          powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Installer -Portable
+
+      - name: Smoke-test the app
+        if: success() || failure()
+        run: python scripts/verify-windows-app.py build\windows\dist\sshtune --artifacts smoke
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sshtune-windows
+          path: |
+            build/windows/*.exe
+            build/windows/*.zip
+            trace-fixtures/
+            smoke/
+            ${{ env.SSHTUNE_RIG_DIR }}/*.log
+          if-no-files-found: ignore
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            build/windows/sshtune-*-setup.exe
+            build/windows/sshtune-*-portable.zip
+          generate_release_notes: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
