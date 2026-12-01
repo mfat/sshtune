@@ -33,7 +33,8 @@ def _cases():
 
 
 def test_every_version_has_fixtures():
-    assert VERSIONS == ["macos-9.9", "openssh-10.2", "openssh-10.6", "openssh-8.9", "openssh-9.2"]
+    assert VERSIONS == ["macos-9.9", "openssh-10.2", "openssh-10.6", "openssh-8.9", "openssh-9.2",
+                        "windows-9.5"]
 
 
 @pytest.mark.parametrize("path, outcome", list(_cases()))
@@ -50,9 +51,10 @@ def test_a_good_connection(version):
     assert leg.method_used == "publickey"
     assert leg.keys_accepted == ["/home/user/.ssh/id_nopass"]
     assert leg.known_in[0] == "/home/user/.ssh/known_hosts"
-    # The server: the auth rig's (9.2), or the macOS runner's own sshd
-    # (scripts/local-sshd-rig.py, scripts/capture-trace-fixtures.py).
-    assert leg.software.startswith("OpenSSH_9.9" if version.startswith("macos") else "OpenSSH_9.2")
+    # The server: the auth rig's (9.2), or the macOS or Windows runner's
+    # own sshd (scripts/local-sshd-rig.py, scripts/capture-trace-fixtures.py).
+    assert leg.software.startswith({"macos": "OpenSSH_9.9", "windows": "OpenSSH_for_Windows_9.5"}
+                                   .get(version.split("-")[0], "OpenSSH_9.2"))
     assert [line for _f, line, _p in trace.config_applied][:1] == [1]
 
 
@@ -120,7 +122,8 @@ def test_the_version_line_is_no_message(version):
     assert not any(m.startswith("OpenSSH_") for m in trace.messages)
 
 
-# -- macOS (OpenSSH 9.9p2, LibreSSL) is the per-version set macos-9.9 -----------
+# -- macOS (OpenSSH 9.9p2, LibreSSL) and Win32-OpenSSH 9.5p2 are the
+# -- per-version sets macos-9.9 and windows-9.5 ----------------------------------
 
 # -- Win32-OpenSSH (9.5p2, GitHub's windows-2025 runner) ---------------------
 

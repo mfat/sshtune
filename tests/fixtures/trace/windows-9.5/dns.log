@@ -1,0 +1,5 @@
+OpenSSH_for_Windows_9.5p2, LibreSSL 3.8.2
+debug1: Reading configuration data /home/user/.ssh\\config
+debug1: /home/user/.ssh\\config line 13: Applying options for rig-dns
+debug1: /home/user/.ssh\\config line 22: Applying options for rig-*
+ssh: Could not resolve hostname nohost.invalid: No such host is known. 
