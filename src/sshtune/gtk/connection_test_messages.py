@@ -97,6 +97,10 @@ def outcome_text(trace: t.Trace, *, quick: bool, finished: bool = True,
             _("The server accepts the key {key}, but it needs its passphrase.").format(key=key),
             terminal,
         ]))
+    if code == t.OUTCOME_KEY_PERMISSIONS:
+        key = display_name(leg.keys_unprotected[-1]) if leg.keys_unprotected else ""
+        return _("ssh ignored the key {key}: other users can read it. Make the "
+                 "file readable only by you.").format(key=key)
     if code == t.OUTCOME_NEEDS_PASSWORD:
         return " ".join(filter(None, [
             _("Logging in needs a password or a one-time code."), terminal,

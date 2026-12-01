@@ -116,3 +116,39 @@ def test_the_version_line_is_no_message(version):
     trace = t.parse((FIXTURES / version / "ok.log").read_text())
     assert trace.processes == 1
     assert not any(m.startswith("OpenSSH_") for m in trace.messages)
+
+
+# -- Win32-OpenSSH (9.5p2, GitHub's windows-2025 runner) ---------------------
+
+#: Logs outside the per-version set (tests/fixtures/trace-extra).
+EXTRA = Path(__file__).resolve().parents[1] / "fixtures" / "trace-extra"
+WINDOWS = EXTRA / "windows"
+
+
+def test_windows_paths_come_back_as_written():
+    """Win32-OpenSSH doubles every backslash in the paths it logs."""
+    trace = t.parse((WINDOWS / "unprotected_key.log").read_text())
+    assert trace.win32 and trace.processes == 1
+    assert trace.config_applied[0][0] == r"C:\Users\user\.ssh\config"
+    assert trace.destination.keys_accepted == [r"C:\Users\user\.ssh/id_nopass"]
+
+
+def test_a_key_others_can_read_is_not_a_passphrase_question():
+    """ssh refuses to load it ("bad permissions"): saying it needs its
+    passphrase sent people to the Test Terminal for nothing."""
+    trace = t.parse((WINDOWS / "unprotected_key.log").read_text())
+    assert trace.outcome() == t.OUTCOME_KEY_PERMISSIONS
+    assert trace.destination.keys_unprotected == [r"C:\Users\user\.ssh/id_nopass"]
+
+
+def test_a_key_others_can_read_on_linux():
+    """The same on Linux (OpenSSH 10.2): a mode 644 key."""
+    trace = t.parse((EXTRA / "unprotected_key-openssh-10.2.log").read_text())
+    assert trace.outcome() == t.OUTCOME_KEY_PERMISSIONS
+    assert trace.destination.keys_unprotected == ["/home/user/.ssh/id_nopass"]
+
+
+def test_windows_reports_a_refused_connection_after_the_banner():
+    trace = t.parse((WINDOWS / "refused.log").read_text())
+    assert trace.outcome() == t.OUTCOME_CONNECT_REFUSED
+    assert (trace.destination.host, trace.destination.port) == ("127.0.0.1", "2299")

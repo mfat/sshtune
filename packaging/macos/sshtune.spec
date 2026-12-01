@@ -62,6 +62,10 @@ if os.path.isdir(f"{hb_lib}/gdk-pixbuf-2.0/2.10.0"):
 # sshtune's own icons (src/sshtune/data) and, once there are any, its
 # translations (src/sshtune/locale).
 datas += collect_data_files("sshtune")
+# The app's own icon: the Linux packages install it into the system's icon
+# theme; here it goes where the app adds its icons to the theme.
+datas.append((os.path.join(ROOT, "data", "icons", "hicolor", "scalable", "apps", "io.github.mfat.sshtune.svg"),
+              "sshtune/data/icons/hicolor/scalable/apps"))
 # Licences of the bundled terminal widget and of libghostty-vt.
 for licence in ("COPYING", "NOTICE"):
     datas.append((os.path.join(ROOT, "subprojects", "gtkghostty", licence),

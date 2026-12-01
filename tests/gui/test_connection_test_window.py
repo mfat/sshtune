@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from sshtune.platform.windows.acl import restrict_to_current_user
+
 from sshtune.core.target import parse_target
 
 RIG = Path(os.environ.get("SSHTUNE_RIG_DIR", Path.home() / "sshpilot-authrig"))
@@ -62,6 +64,7 @@ def rig_root(tmp_path):
     for name in ("id_nopass", "id_pass"):
         shutil.copy(RIG / "keys" / name, tmp_path / name)
         (tmp_path / name).chmod(0o600)
+        restrict_to_current_user(tmp_path / name)     # Windows: ssh checks the ACL
     known = tmp_path / "known_hosts"
     known.write_text("".join(l for l in (RIG / "known_hosts").read_text().splitlines(True)
                              if "2208" not in l))

@@ -28,6 +28,10 @@ def _require(path: Path, hint: str) -> str:
 
 
 datas = collect_data_files("sshtune")            # icons; translations once there are any
+# The app's own icon: the Linux packages install it into the system's icon
+# theme; here it goes where the app adds its icons to the theme.
+datas.append((str(ROOT / "data" / "icons" / "hicolor" / "scalable" / "apps" / "io.github.mfat.sshtune.svg"),
+              "sshtune/data/icons/hicolor/scalable/apps"))
 for name in ("LICENSE", "NOTICE"):
     datas.append((str(ROOT / name), "share/licenses/sshtune"))
 
@@ -46,7 +50,7 @@ for name in ("COPYING", "NOTICE"):
 hiddenimports = collect_submodules("sshtune") + collect_submodules("gi") + ghostty_hiddenimports
 hiddenimports += ["gi._gi_cairo", "gi.repository.cairo", "cairo",
                   "gi.repository.Gtk", "gi.repository.Gdk", "gi.repository.Adw",
-                  "gi.repository.GtkSource", "gi.repository.GtkGhostty"]
+                  "gi.repository.GtkSource"]       # GtkGhostty: collected above
 
 a = Analysis(
     [str(ROOT / "packaging" / "macos" / "entry.py")],     # the same entry point

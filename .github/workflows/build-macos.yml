@@ -1,8 +1,9 @@
 name: macOS
 
 # Tests sshtune on macOS (unit, connection tests against the system's sshd,
-# real-GTK window tests), then builds the .app and DMG and smoke-tests the
-# bundle. Tags attach the DMG to their release.
+# real-GTK window tests) on every push; on tags and manual runs it also
+# builds the .app and DMG and smoke-tests the bundle. Tags attach the DMG to
+# their release.
 on:
   push:
     branches: [main]
@@ -31,6 +32,8 @@ jobs:
             arch: x86_64
     runs-on: ${{ matrix.runner }}
     env:
+      # The app and DMG: tags and manual runs only; a push runs the tests.
+      BUILD: ${{ startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' }}
       HOMEBREW_NO_INSTALL_FROM_API: 1
       HOMEBREW_NO_AUTO_UPDATE: 1
       HOMEBREW_NO_INSTALL_UPGRADE: 1
@@ -114,12 +117,14 @@ jobs:
             "trace-fixtures/macos-$(ssh -V 2>&1 | cut -d, -f1 | tr ' ' _)-${{ matrix.arch }}"
 
       - name: Build the app
+        if: env.BUILD == 'true'
         run: packaging/macos/build-app.sh
 
       # As on a Mac without Homebrew: the Cellar moved away breaks every
       # Homebrew library, so the app can only use what it carries. The
       # script runs on the system's Python for the same reason.
       - name: Smoke-test the app, with Homebrew out of reach
+        if: env.BUILD == 'true'
         run: |
           set -euo pipefail
           /usr/bin/python3 -m pip install --user -q pyobjc-framework-Quartz pyobjc-framework-Cocoa

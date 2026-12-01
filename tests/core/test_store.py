@@ -35,10 +35,10 @@ def test_included_files_are_listed_and_named(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "openssh_user_dir", lambda: ssh_dir)
     elsewhere = tmp_path / "work"
     elsewhere.mkdir()
-    (elsewhere / "config").write_text(f"Include more\nInclude {tmp_path}/abs.conf\nHost a\n")
-    (elsewhere / "more").write_text("Host decoy\n")        # what OpenSSH does NOT read
-    (ssh_dir / "more").write_text("Host b\n")
-    (tmp_path / "abs.conf").write_text("Host c\n")
+    (elsewhere / "config").write_text(f"Include more\nInclude {tmp_path}/abs.conf\nHost a\n", newline="\n")
+    (elsewhere / "more").write_text("Host decoy\n", newline="\n")        # what OpenSSH does NOT read
+    (ssh_dir / "more").write_text("Host b\n", newline="\n")
+    (tmp_path / "abs.conf").write_text("Host c\n", newline="\n")
     store = ConfigStore(elsewhere / "config")
     files = store.get_text().files
     assert [f.file for f in files] == ["", str(ssh_dir / "more"), str(tmp_path / "abs.conf")]
@@ -50,10 +50,10 @@ def test_included_files_are_listed_and_named(tmp_path, monkeypatch):
 
 def test_stale_save_is_refused(tmp_path):
     root = tmp_path / "config"
-    root.write_text("Host a\n")
+    root.write_text("Host a\n", newline="\n")
     store = ConfigStore(root)
     loaded = store.get_text()
-    root.write_text("Host changed\n")
+    root.write_text("Host changed\n", newline="\n")
     with pytest.raises(SshtuneError) as caught:
         store.replace_text("Host mine\n", loaded.revision)
     assert caught.value.code is ErrorCode.STALE_EDITOR
@@ -63,7 +63,7 @@ def test_stale_save_is_refused(tmp_path):
 @pytest.mark.skipif(os.name == "nt", reason="POSIX modes")
 def test_mode_is_kept(tmp_path):
     root = tmp_path / "config"
-    root.write_text("Host a\n")
+    root.write_text("Host a\n", newline="\n")
     os.chmod(root, 0o600)
     store = ConfigStore(root)
     loaded = store.get_text()
@@ -74,7 +74,7 @@ def test_mode_is_kept(tmp_path):
 def test_edit_through_a_link_edits_the_target(tmp_path):
     real = tmp_path / "dotfiles" / "ssh_config"
     real.parent.mkdir()
-    real.write_text("Host a\n")
+    real.write_text("Host a\n", newline="\n")
     link = tmp_path / "config"
     link.symlink_to(real)
     store = ConfigStore(link)

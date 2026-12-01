@@ -1,0 +1,12 @@
+OpenSSH_for_Windows_9.5p2, LibreSSL 3.8.2
+debug1: Reading configuration data C:\\Users\\user\\.ssh\\config
+debug1: C:\\Users\\user\\.ssh\\config line 11: Applying options for rig-refused
+debug1: C:\\Users\\user\\.ssh\\config line 22: Applying options for rig-*
+debug1: Connecting to 127.0.0.1 [127.0.0.1] port 2299.
+debug1: fd 3 clearing O_NONBLOCK
+debug1: Connection established.
+debug1: getpeername failed: The socket is not connected
+debug1: identity file C:\\Users\\user\\.ssh/id_nopass type 3
+debug1: identity file C:\\Users\\user\\.ssh/id_nopass-cert type -1
+debug1: kex_exchange_identification: write: Connection refused
+banner exchange: Connection to UNKNOWN port -1: Connection refused

@@ -36,9 +36,11 @@ def main(argv) -> int:
     ssh_dir = home / ".ssh"
     shutil.rmtree(home, ignore_errors=True)
     ssh_dir.mkdir(parents=True)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    private = __import__("local-sshd-rig").private
     for name in ("id_nopass", "id_pass"):
         shutil.copy(rig / "keys" / name, ssh_dir / name)
-        (ssh_dir / name).chmod(0o600)
+        private(ssh_dir / name)
     known = (rig / "known_hosts").read_text()
     (ssh_dir / "known_hosts").write_text(known)
     (ssh_dir / "known_hosts_empty").write_text("")
@@ -80,7 +82,7 @@ Host rig-*
   IdentitiesOnly yes
   IdentityFile {ssh_dir}/id_nopass
 """)
-    config.chmod(0o600)
+    private(config)
     hosts = {"ok": "rig-key", "passphrase": "rig-pass", "password": "rig-pw",
              "jump": "rig-jump", "refused": "rig-refused", "dns": "rig-dns",
              "unknown_hostkey": "rig-unknown", "changed_hostkey": "rig-changed"}
@@ -89,7 +91,11 @@ Host rig-*
             ["ssh", "-v", "-F", str(config), "-o", "BatchMode=yes",
              "-o", "ConnectTimeout=10", hosts[case], "true"],
             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
-        text = result.stderr.replace(str(ssh_dir), "/home/user/.ssh").replace(str(rig), "/srv/rig")
+        text = result.stderr
+        # Win32-OpenSSH logs paths with doubled backslashes, some with "/".
+        for real, neutral in ((ssh_dir, "/home/user/.ssh"), (rig, "/srv/rig")):
+            for form in (str(real).replace("\\", "\\\\"), str(real), real.as_posix()):
+                text = text.replace(form, neutral)
         text = text.replace(f"'{user}'", "'pilot'").replace(f"{user}@", "pilot@")
         if offset:
             for port in (2201, 2202, 2203, 2299):

@@ -1,6 +1,10 @@
 """Inside the Flatpak: host ssh, host /etc, host-visible drafts."""
 from __future__ import annotations
 
+import sys
+
+import pytest
+
 from sshtune.core import connection_test as ct
 from sshtune.core.target import parse_target
 from sshtune.platform import flatpak
@@ -25,6 +29,7 @@ def test_inside_the_flatpak(monkeypatch, tmp_path):
     assert (tmp_path / "app" / "io.github.mfat.sshtune").is_dir()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Flatpak paths are POSIX")
 def test_glob_answers_in_host_paths(monkeypatch, tmp_path):
     monkeypatch.setattr(flatpak, "in_flatpak", lambda: True)
     monkeypatch.setattr(flatpak, "_HOST_ROOT", str(tmp_path))

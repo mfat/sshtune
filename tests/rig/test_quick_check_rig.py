@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from sshtune.platform.windows.acl import restrict_to_current_user
+
 from sshtune.backend import LocalBackend
 from sshtune.core import connection_test as ct
 from sshtune.core import trace as t
@@ -30,6 +32,7 @@ def rig(tmp_path):
     for name in ("id_nopass", "id_pass"):
         shutil.copy(RIG / "keys" / name, tmp_path / name)
         (tmp_path / name).chmod(0o600)
+        restrict_to_current_user(tmp_path / name)     # Windows: ssh checks the ACL
     known = tmp_path / "known_hosts"
     known.write_text("".join(
         line for line in (RIG / "known_hosts").read_text().splitlines(True)

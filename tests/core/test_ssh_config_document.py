@@ -99,7 +99,7 @@ def test_repeated_blocks_are_separate_nodes():
 
 def test_parse_file_matches_parse_text(tmp_path):
     p = tmp_path / "config"
-    p.write_text(FIXTURE)
+    p.write_text(FIXTURE, newline="\n")  # LF on Windows too: reads are byte-exact
     doc = SSHConfigDocument.parse_file(str(p))
     assert doc.path == str(p)
     assert doc.text() == FIXTURE

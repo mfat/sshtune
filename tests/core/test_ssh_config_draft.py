@@ -697,7 +697,7 @@ def test_a_walk_that_fails_says_its_sources_are_incomplete(tmp_path, monkeypatch
 
     monkeypatch.setattr(ssh_config_draft, "earlier_directives", broken)
     evaluation = _isolated(tmp_path, f"Include {included}\nHost web1\n    User x\n")
-    assert evaluation.evaluated
+    assert evaluation.evaluated, evaluation.errors
     assert evaluation.sources_complete is False
     assert dict(_pairs(evaluation))["port"] == "2200"          # values still OpenSSH's
 

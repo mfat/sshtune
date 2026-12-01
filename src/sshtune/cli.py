@@ -29,6 +29,19 @@ from .errors import SshtuneError
 from .models import EvaluateSshConfigDraftRequest
 from .platform.paths import openssh_user_dir
 
+
+def shell_argument(text: str, windows: Optional[bool] = None) -> str:
+    """*text* quoted to paste as one argument: POSIX shell quoting, or on
+    Windows the C runtime's (cmd and PowerShell keep backslashes in double
+    quotes, so the JSON-style ``C:\\\\Users`` would allow another command)."""
+    import shlex
+    import subprocess
+
+    if windows if windows is not None else sys.platform == "win32":
+        return subprocess.list2cmdline([text])
+    return shlex.quote(text)
+
+
 EXIT_OK, EXIT_FAILED, EXIT_REJECTED, EXIT_UNTRUSTED = 0, 1, 2, 3
 
 
@@ -114,7 +127,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             "reads it (Match exec). Nothing was run. To allow them:"
         ), file=sys.stderr)
         for command in evaluation.pending_exec:
-            print(f"  --allow-exec {json.dumps(command)}", file=sys.stderr)
+            print(f"  --allow-exec {shell_argument(command)}", file=sys.stderr)
         print(_("Add --trust to remember them for this configuration."), file=sys.stderr)
     elif evaluation.errors:
         for error in evaluation.errors:

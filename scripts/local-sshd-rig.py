@@ -14,7 +14,9 @@ up). It covers the ports the tests use, with the auth rig's keys and passphrase:
     2203  password only (nobody can log in: the tests only need to be asked)
 
 Nothing outside DIR is touched: host key, authorized keys, known_hosts and
-the servers' logs and pid files all live there. A non-root sshd can only log
+the servers' logs and pid files all live there. On Windows each sshd runs
+as SYSTEM through a scheduled task (only SYSTEM can log a user in), so
+there it needs an administrator. A non-root sshd can only log
 in its own user, which is why the tests take the user from SSHTUNE_RIG_USER.
 """
 from __future__ import annotations
@@ -55,6 +57,15 @@ def _keygen(path: Path, passphrase: str = "") -> None:
                         "-C", "sshtune-rig", "-f", str(path)], check=True)
 
 
+def private(path: Path) -> None:
+    """Readable by this user only (and SYSTEM): ssh refuses a key others can
+    read, on Windows by its ACL, which chmod does not change."""
+    path.chmod(0o600)
+    if sys.platform == "win32":
+        subprocess.run(["icacls", str(path), "/inheritance:r", "/grant:r", f"{getpass.getuser()}:F",
+                        "/grant:r", "*S-1-5-18:F"], check=True, capture_output=True)
+
+
 def _cfg(path: Path) -> str:
     """A path as sshd_config takes it (forward slashes on Windows too)."""
     return path.as_posix()
@@ -79,9 +90,9 @@ def up(root: Path, offset: int = 0) -> None:
     for port, key in ((2201, "id_nopass"), (2202, "id_pass"), (2203, "id_nopass")):
         authorized = root / f"authorized_keys-{port}"
         authorized.write_text((keys / f"{key}.pub").read_text())
-        authorized.chmod(0o600)
+        private(authorized)
     for path in (keys / "id_nopass", keys / "id_pass", root / "host_key"):
-        path.chmod(0o600)
+        private(path)
     host_pub = (root / "host_key.pub").read_text().split()
     (root / "known_hosts").write_text("".join(
         f"[127.0.0.1]:{port + offset} {host_pub[0]} {host_pub[1]}\n" for port in PORTS))
@@ -102,11 +113,16 @@ def up(root: Path, offset: int = 0) -> None:
             "AllowTcpForwarding yes\nPermitTTY yes\nLogLevel VERBOSE\n" + auth)
         command = [sshd, "-f", str(conf), "-E", str(root / f"sshd-{port}.log")]
         if windows:
-            # Windows' sshd stays in the foreground and writes no pid file.
-            flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-            child = subprocess.Popen(command, creationflags=flags, stdin=subprocess.DEVNULL,
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            (root / f"sshd-{port}.pid").write_text(str(child.pid))
+            # Windows' sshd logs a user in only when it runs as SYSTEM (it
+            # needs to make the user's token): a one-off scheduled task,
+            # which needs an administrator (as the CI runner's user is).
+            task = f"sshtune-rig-{port + offset}"
+            subprocess.run(["schtasks", "/Create", "/F", "/TN", task, "/RU", "SYSTEM",
+                            "/SC", "ONCE", "/ST", "00:00",
+                            "/TR", subprocess.list2cmdline(command)],
+                           check=True, capture_output=True)
+            subprocess.run(["schtasks", "/Run", "/TN", task], check=True, capture_output=True)
+            (root / f"sshd-{port}.pid").write_text(task)
         else:
             subprocess.run(command, check=True)       # forks; writes its pid file
     for port in PORTS:
@@ -128,11 +144,12 @@ def down(root: Path) -> None:
     for port in PORTS:
         pid = root / f"sshd-{port}.pid"
         try:
-            number = int(pid.read_text().strip())
             if sys.platform == "win32":
-                subprocess.run(["taskkill", "/F", "/PID", str(number)], capture_output=True)
+                task = pid.read_text().strip()           # the scheduled task's name
+                subprocess.run(["schtasks", "/End", "/TN", task], capture_output=True)
+                subprocess.run(["schtasks", "/Delete", "/F", "/TN", task], capture_output=True)
             else:
-                os.kill(number, signal.SIGTERM)
+                os.kill(int(pid.read_text().strip()), signal.SIGTERM)
         except (OSError, ValueError):
             pass
         pid.unlink(missing_ok=True)

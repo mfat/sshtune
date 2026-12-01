@@ -43,6 +43,17 @@ def test_untrusted_commands_stop_the_check_until_allowed(tmp_path):
     assert remembered.returncode == 0 and marker.exists()
 
 
+def test_allow_exec_suggestions_paste_back_as_the_same_command():
+    """Seen on Windows CI: JSON quoting doubled every backslash, and cmd and
+    PowerShell keep them, so the pasted --allow-exec named another command."""
+    from sshtune.cli import shell_argument
+
+    command = r"touch C:\Users\me\ran"
+    assert shell_argument(command, windows=True) == r'"touch C:\Users\me\ran"'
+    posix = shell_argument("touch '/tmp/a b'", windows=False)
+    assert __import__("shlex").split(posix) == ["touch '/tmp/a b'"]
+
+
 def test_a_rejected_configuration(tmp_path):
     config = tmp_path / "config"
     config.write_text("Host x\n    Bogus 1\n")

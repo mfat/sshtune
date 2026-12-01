@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import sys
 
+import pytest
 
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the Flatpak's helper: Linux only")
 def test_handoff_prompt_log_and_status(tmp_path, pump, wait):
     from sshtune.gtk.host_pty import HostPty
 

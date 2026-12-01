@@ -34,6 +34,7 @@ OUTCOME_CONNECT_FAILED = "connect_failed"
 OUTCOME_HOSTKEY_UNKNOWN = "hostkey_unknown"
 OUTCOME_HOSTKEY_CHANGED = "hostkey_changed"
 OUTCOME_NEEDS_PASSPHRASE = "needs_passphrase"
+OUTCOME_KEY_PERMISSIONS = "key_permissions"     # ssh ignored a key others can read
 OUTCOME_NEEDS_PASSWORD = "needs_password"
 OUTCOME_AUTH_DENIED = "auth_denied"
 OUTCOME_UNKNOWN_FAILURE = "unknown_failure"
@@ -64,7 +65,12 @@ _PATTERNS = [
 ]
 _PLAIN = [
     # Before OpenSSH 10 the version line has no "debug1: " in front.
-    ("banner", re.compile(r"^OpenSSH_\d[^,]*, ")),
+    ("banner", re.compile(r"^OpenSSH_(?:for_Windows_)?\d[^,]*, ")),
+    ("key_unprotected", re.compile(r'^Load key "(?P<key>.+)": bad permissions$')),
+    # Win32-OpenSSH reports a refused connection here, after "Connection
+    # established." (host UNKNOWN, port -1).
+    ("banner_failed", re.compile(
+        r"^banner exchange: Connection to (?P<host>\S+) port (?P<port>-?\d+): (?P<reason>.+)$")),
     ("resolve_failed", re.compile(r"^ssh: Could not resolve hostname (?P<host>\S+): (?P<reason>.+)$")),
     ("connect_failed", re.compile(
         r"^ssh: connect to host (?P<host>\S+) port (?P<port>\d+): (?P<reason>.+)$")),
@@ -102,6 +108,8 @@ class Leg:
     offending: Tuple[str, int] = ("", 0)
     keys_offered: List[str] = field(default_factory=list)
     keys_accepted: List[str] = field(default_factory=list)
+    #: Keys ssh would not load: readable by others ("bad permissions").
+    keys_unprotected: List[str] = field(default_factory=list)
     methods_left: List[str] = field(default_factory=list)
     method_used: str = ""
     stages: Dict[str, str] = field(default_factory=lambda: {s: NOT_REACHED for s in STAGES})
@@ -124,6 +132,9 @@ class Trace:
         self.messages: List[str] = []   # lines ssh wrote for people, not debug
         self.failure: Optional[TraceEvent] = None
         self.exit_status: Optional[int] = None
+        #: Win32-OpenSSH (from its version line) doubles every backslash in
+        #: the paths it logs; they are given back as written.
+        self.win32 = False
 
     # -- reading -------------------------------------------------------------
 
@@ -140,7 +151,12 @@ class Trace:
         for kind, pattern in (_PATTERNS if debug else _PLAIN):
             match = pattern.match(body)
             if match:
-                event = TraceEvent(kind, number, text, match.groupdict())
+                data = match.groupdict()
+                if self.win32:
+                    for name in ("file", "key"):
+                        if data.get(name):
+                            data[name] = data[name].replace("\\\\", "\\")
+                event = TraceEvent(kind, number, text, data)
                 break
         if not debug and event.kind == "other" and text.strip():
             event.kind = "message"
@@ -170,6 +186,7 @@ class Trace:
         upcoming = self._next
         if kind == "banner":
             self.processes += 1
+            self.win32 = self.win32 or "for_Windows" in event.text
         elif kind == "config_applied":
             self.config_applied.append((data["file"], int(data["line"]), data["pattern"]))
         elif kind in ("proxy", "proxy_jump"):
@@ -200,6 +217,8 @@ class Trace:
             self.current.keys_offered.append(data["key"])
         elif kind == "key_accepted":
             self.current.keys_accepted.append(data["key"])
+        elif kind == "key_unprotected":
+            self.current.keys_unprotected.append(data["key"])
         elif kind == "authenticated":
             self.logins += 1
             leg = self.current
@@ -212,9 +231,11 @@ class Trace:
             upcoming.host = upcoming.host or data["host"]
             upcoming.stages[RESOLVE] = FAILED
             self._fail(event)
-        elif kind == "connect_failed":
-            upcoming.host = upcoming.host or data["host"]
-            upcoming.port = data["port"]
+        elif kind in ("connect_failed", "banner_failed"):
+            if data["host"] != "UNKNOWN":
+                upcoming.host = upcoming.host or data["host"]
+            if data["port"] != "-1":
+                upcoming.port = data["port"]
             upcoming.stages[RESOLVE] = OK
             upcoming.stages[CONNECT] = FAILED
             self._fail(event)
@@ -253,7 +274,7 @@ class Trace:
         jump host stopped the way."""
         if self.failure is not None and not self._started:
             return self._next
-        if self.failure is not None and self.failure.kind in ("resolve_failed", "connect_failed"):
+        if self.failure is not None and self.failure.kind in ("resolve_failed", "connect_failed", "banner_failed"):
             return self._next if self._next.stages[RESOLVE] == FAILED or \
                 self._next.stages[CONNECT] == FAILED else self.current
         return self.current
@@ -270,7 +291,7 @@ class Trace:
             return OUTCOME_UNKNOWN_FAILURE if finished else OUTCOME_RUNNING
         if failure.kind == "resolve_failed":
             return OUTCOME_RESOLVE_FAILED
-        if failure.kind == "connect_failed":
+        if failure.kind in ("connect_failed", "banner_failed"):
             reason = failure.data.get("reason", "").lower()
             if "refused" in reason:
                 return OUTCOME_CONNECT_REFUSED
@@ -282,9 +303,12 @@ class Trace:
             return OUTCOME_HOSTKEY_CHANGED if leg.hostkey_changed else OUTCOME_HOSTKEY_UNKNOWN
         if failure.kind == "denied":
             # The server took a key, and still no login: the key could not
-            # be used without a prompt (a passphrase), as in BatchMode.
-            if leg.keys_accepted:
+            # be used without a prompt (a passphrase), as in BatchMode --
+            # unless ssh refused to load it for its permissions.
+            if [key for key in leg.keys_accepted if key not in leg.keys_unprotected]:
                 return OUTCOME_NEEDS_PASSPHRASE
+            if leg.keys_unprotected:
+                return OUTCOME_KEY_PERMISSIONS
             if {"password", "keyboard-interactive"} & set(leg.methods_left):
                 return OUTCOME_NEEDS_PASSWORD
             return OUTCOME_AUTH_DENIED
