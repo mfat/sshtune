@@ -1,0 +1,145 @@
+name: macOS
+
+# Tests sshtune on macOS (unit, connection tests against the system's sshd,
+# real-GTK window tests), then builds the .app and DMG and smoke-tests the
+# bundle. Tags attach the DMG to their release.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['README.md', 'docs/**']
+  workflow_dispatch:
+    inputs:
+      homebrew_core_snapshot:
+        description: homebrew-core commit to build against (default the pinned one)
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    name: macOS ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: aarch64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    env:
+      HOMEBREW_NO_INSTALL_FROM_API: 1
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_UPGRADE: 1
+      HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
+      HOMEBREW_NO_BOTTLE_SOURCE_FALLBACK: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      # Pinned like SSH Pilot's macOS build: the bundle ships whatever
+      # Homebrew has, and GTK 4.24.0 drops the arrow keys and other
+      # Fn-flagged keys on macOS (SSH Pilot GH #1266). This homebrew-core
+      # commit has gtk4 4.22.4 and libadwaita 1.9.3; move it deliberately.
+      - name: Homebrew GTK stack
+        env:
+          HOMEBREW_CORE_SNAPSHOT: ${{ inputs.homebrew_core_snapshot || '4851c1f19466880a685aafb3241e4b20328a0c72' }}
+        run: |
+          set -euo pipefail
+          CORE="$(brew --repository)/Library/Taps/homebrew/homebrew-core"
+          rm -rf "$CORE" && mkdir -p "$CORE"
+          git -C "$CORE" init -q
+          git -C "$CORE" remote add origin https://github.com/Homebrew/homebrew-core
+          git -C "$CORE" fetch -q --depth 1 origin "$HOMEBREW_CORE_SNAPSHOT"
+          git -C "$CORE" checkout -q FETCH_HEAD
+          brew install --overwrite --force-bottle python@3.13 gtk4 libadwaita \
+            gtksourceview5 adwaita-icon-theme gobject-introspection pygobject3 \
+            py3cairo pkgconf librsvg create-dmg
+          brew link --overwrite libadwaita
+          {
+            echo "runner=${ImageOS:-unknown}-${ImageVersion:-unknown}"
+            echo "homebrew_core_snapshot=$(git -C "$CORE" rev-parse HEAD)"
+            echo "ssh=$(ssh -V 2>&1)"
+            brew list --formula --versions
+          } > build-env.txt
+          cat build-env.txt | head -5
+          brew list --versions gtk4 libadwaita gtksourceview5 glib pygobject3
+
+      - name: Python environment
+        run: |
+          set -euo pipefail
+          "$(brew --prefix python@3.13)/bin/python3.13" -m venv --system-site-packages "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q pytest pyflakes meson ninja PyInstaller \
+            pyinstaller-hooks-contrib pyobjc-framework-Quartz pyobjc-framework-Cocoa
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      # The vendored widget, against the static libghostty-vt from Ghostty's
+      # XCFramework (no Zig), into the Homebrew prefix: the tests load it
+      # from there and the spec collects it.
+      - name: Build gtkghostty
+        run: |
+          set -euo pipefail
+          scripts/build-gtkghostty.sh "$(brew --prefix)"
+          ls "$(brew --prefix)"/lib/girepository-1.0/GtkGhostty-1.typelib
+          otool -L "$(brew --prefix)"/lib/libgtkghostty-1.*.dylib | head
+
+      - name: Lint and unit tests
+        run: |
+          python3 -m pyflakes src/sshtune tests scripts/*.py packaging/macos/*.py
+          python3 -m pytest -q tests
+
+      # The rig and window tests against the system's own sshd (Remote Login
+      # need not be on: it runs as this user on 127.0.0.1).
+      - name: Connection and window tests
+        run: |
+          set -euo pipefail
+          eval "$(python3 scripts/local-sshd-rig.py up "$RUNNER_TEMP/rig")"
+          trap 'python3 scripts/local-sshd-rig.py down "$RUNNER_TEMP/rig"' EXIT
+          python3 -m pytest -q -rs tests/rig
+          SSHTUNE_GUI_TESTS=1 SSHTUNE_APP_ID=io.github.mfat.sshtune.Tests \
+            XDG_CONFIG_HOME="$RUNNER_TEMP/gui/config" XDG_DATA_HOME="$RUNNER_TEMP/gui/data" \
+            python3 -m pytest -q -rs tests/gui
+
+      # macOS ssh's -v output, kept for the trace parser's fixtures.
+      - name: Capture an ssh trace
+        if: always()
+        run: |
+          set -u
+          eval "$(python3 scripts/local-sshd-rig.py up "$RUNNER_TEMP/rig2")"
+          rig="$RUNNER_TEMP/rig2"
+          cp "$rig/keys/id_nopass" "$RUNNER_TEMP/id" && chmod 600 "$RUNNER_TEMP/id"
+          ssh -v -F /dev/null -o BatchMode=yes -o IdentitiesOnly=yes -i "$RUNNER_TEMP/id" \
+            -o UserKnownHostsFile="$rig/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+            -p 2201 "$USER@127.0.0.1" true 2> "trace-macos-$(ssh -V 2>&1 | cut -d, -f1 | tr ' ' _).txt"
+          echo "ssh exit $?"
+          python3 scripts/local-sshd-rig.py down "$rig"
+
+      - name: Build the app
+        run: packaging/macos/build-app.sh
+
+      - name: Smoke-test the app
+        run: python3 scripts/verify-macos-app.py dist/sshtune.app --artifacts "$RUNNER_TEMP/smoke"
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sshtune-macos-${{ matrix.arch }}
+          path: |
+            dist/*.dmg
+            dist/*.dmg.sha256
+            build-env.txt
+            trace-macos-*.txt
+            ${{ runner.temp }}/smoke
+          if-no-files-found: ignore
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: dist/sshtune-*-macos-*.dmg
+          generate_release_notes: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

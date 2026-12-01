@@ -40,6 +40,8 @@ def terminal_module():
             from gi.repository import GtkGhostty
 
             _loaded = GtkGhostty
+            # The packaging smoke tests look for this line (--verbose).
+            logger.debug("gtkghostty loaded from %s", getattr(GtkGhostty, "__path__", "?"))
         except (ImportError, ValueError, OSError):
             logger.info("gtkghostty is not available: no Test Terminal", exc_info=True)
             _loaded = False

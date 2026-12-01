@@ -43,4 +43,6 @@ NOTICE are inside), a release tag recorded in subprojects/gtkghostty/VENDORED
 (scripts/update-gtkghostty.sh). Packages that build it also carry
 libghostty-vt (MIT), with its licence under <libdir>/sshtune/licenses.
 
-src/sshtune/private_gi.py is copied from SSH Pilot.
+src/sshtune/private_gi.py is copied from SSH Pilot, and so is the macOS
+bundling: packaging/macos/ (dylib_closure.py, the spec and runtime hook,
+adapted from packaging/pyinstaller/).
