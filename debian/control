@@ -20,7 +20,7 @@ Build-Depends: debhelper-compat (= 13),
 Standards-Version: 4.7.0
 Homepage: https://github.com/mfat/sshtune
 Rules-Requires-Root: no
-X-Python3-Version: >= 3.10
+X-Python3-Version: >= 3.12
 
 Package: sshtune
 # any: the Test Terminal's gtkghostty library is compiled into the package.
@@ -30,8 +30,8 @@ Depends: ${python3:Depends},
 # libc6: the bundled libghostty-vt and gtkghostty need it; their other
 # libraries are Recommends (debian/rules).
          libc6,
-         python3-gi,
-         gir1.2-gtk-4.0,
+         python3-gi (>= 3.48),
+         gir1.2-gtk-4.0 (>= 4.14),
          gir1.2-adw-1 (>= 1.5),
          openssh-client
 # shlibs:Recommends: what the bundled gtkghostty links against. Recommended,

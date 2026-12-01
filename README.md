@@ -2,7 +2,7 @@
 
 **Understand your SSH configuration.**
 
-sshtune is a planned standalone, cross-platform desktop application for editing, inspecting, testing and troubleshooting OpenSSH client configuration files. It builds on the advanced configuration editor developed in [SSH Pilot](https://github.com/mfat/sshpilot).
+sshtune is a standalone desktop application for editing, inspecting, testing and troubleshooting OpenSSH client configuration files. It builds on the advanced configuration editor developed in [SSH Pilot](https://github.com/mfat/sshpilot).
 
 ## Goals
 
@@ -18,9 +18,31 @@ sshtune is a planned standalone, cross-platform desktop application for editing,
 
 Milestone M2 (standalone app) done: open any configuration, see what ssh resolves for `user@host:port`, find problems ssh would complain about, and keep commands (`Match exec`) from running until you allow them. Connection testing works on Linux: Quick Check, and a Test Terminal with a trace of what the connection did. See the [roadmap](docs/roadmap.md).
 
+## Requirements
+
+| | Minimum |
+| --- | --- |
+| Python | 3.12 |
+| PyGObject | 3.48 |
+| GTK | 4.14 |
+| libadwaita | 1.5 |
+| OpenSSH client (`ssh`) | 9.6 |
+| GtkSourceView 5 | optional: highlighting in the Raw view |
+| gtkghostty + libghostty-vt | optional: the Test Terminal (bundled in the packages) |
+
+These are the versions of the oldest system tested, Ubuntu 24.04. The connection trace was also checked against OpenSSH 8.9 and 9.2 logs.
+
+Tested systems (packages installed, app started, a configuration evaluated):
+
+- Ubuntu 24.04 LTS (deb)
+- Debian 13 (the same deb)
+- Fedora 44 and 45 (rpm built on 44)
+
+Any Linux with the versions above should work; Windows and macOS are not supported yet.
+
 ## Running from source
 
-Needs Python 3.10+, PyGObject, GTK 4, libadwaita and GtkSourceView 5, and OpenSSH's `ssh` on the PATH.
+See [Requirements](#requirements).
 
 ```sh
 scripts/run-dev.sh path/to/config                     # default: ~/.ssh/config; uses a local gtkghostty build

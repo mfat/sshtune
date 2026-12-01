@@ -8,8 +8,8 @@ version = "0.1.0.dev0"
 description = "Edit, inspect and test OpenSSH client configuration"
 readme = "README.md"
 license = "GPL-3.0-or-later"
-requires-python = ">=3.10"
-dependencies = ["PyGObject>=3.42"]
+requires-python = ">=3.12"
+dependencies = ["PyGObject>=3.48"]
 
 [project.scripts]
 sshtune = "sshtune.app:main"

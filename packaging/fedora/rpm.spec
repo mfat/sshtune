@@ -36,7 +36,7 @@ BuildRequires:  pkgconfig(gobject-introspection-1.0)
 
 %{!?_metainfodir:%global _metainfodir %{_datadir}/metainfo}
 
-Requires:       python3-gobject
+Requires:       python3-gobject >= 3.48
 Requires:       gtk4 >= 4.14
 # 1.5 for Adw.Dialog / Adw.AlertDialog.
 Requires:       libadwaita >= 1.5
