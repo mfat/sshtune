@@ -94,10 +94,14 @@ def up(root: Path, offset: int = 0) -> None:
     for path in (keys / "id_nopass", keys / "id_pass", root / "host_key"):
         private(path)
     if sys.platform == "win32":
-        # sshd running as SYSTEM wants its host key owned by SYSTEM or
-        # Administrators, not by the user who made it.
-        subprocess.run(["icacls", str(root / "host_key"), "/setowner", "*S-1-5-32-544"],
-                       check=True, capture_output=True)
+        # sshd running as SYSTEM wants its host key owned by and readable
+        # only by SYSTEM and Administrators ("Bad permissions ... for user
+        # <the user who made it>", seen on the windows-2025 runner).
+        host_key = str(root / "host_key")
+        for args in (["/setowner", "*S-1-5-32-544"],
+                     ["/inheritance:r", "/grant:r", "*S-1-5-18:F", "/grant:r", "*S-1-5-32-544:F",
+                      "/remove:g", getpass.getuser()]):
+            subprocess.run(["icacls", host_key, *args], check=True, capture_output=True)
     host_pub = (root / "host_key.pub").read_text().split()
     (root / "known_hosts").write_text("".join(
         f"[127.0.0.1]:{port + offset} {host_pub[0]} {host_pub[1]}\n" for port in PORTS))
