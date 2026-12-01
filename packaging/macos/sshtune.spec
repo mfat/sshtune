@@ -78,7 +78,10 @@ for licence in ("LICENSE", "NOTICE"):
     datas.append((os.path.join(ROOT, licence), "Resources/share/licenses/sshtune"))
 
 # The CLI (check, lint) and the GUI modules are imported lazily.
-hiddenimports = collect_submodules("sshtune") + collect_submodules("gi")
+sshtune_modules = collect_submodules("sshtune")
+if "sshtune.__main__" not in sshtune_modules:
+    raise SystemExit(f"collect_submodules('sshtune') found {len(sshtune_modules)} modules, no __main__")
+hiddenimports = sshtune_modules + collect_submodules("gi")
 hiddenimports += ["gi.repository.Gtk", "gi.repository.Gdk", "gi.repository.Adw",
                   "gi.repository.GtkSource", "gi.repository.GtkGhostty"]
 

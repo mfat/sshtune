@@ -93,6 +93,11 @@ def up(root: Path, offset: int = 0) -> None:
         private(authorized)
     for path in (keys / "id_nopass", keys / "id_pass", root / "host_key"):
         private(path)
+    if sys.platform == "win32":
+        # sshd running as SYSTEM wants its host key owned by SYSTEM or
+        # Administrators, not by the user who made it.
+        subprocess.run(["icacls", str(root / "host_key"), "/setowner", "*S-1-5-32-544"],
+                       check=True, capture_output=True)
     host_pub = (root / "host_key.pub").read_text().split()
     (root / "known_hosts").write_text("".join(
         f"[127.0.0.1]:{port + offset} {host_pub[0]} {host_pub[1]}\n" for port in PORTS))
@@ -131,7 +136,13 @@ def up(root: Path, offset: int = 0) -> None:
                 break
             time.sleep(0.1)
         else:
-            raise SystemExit(f"sshd on {port + offset} did not start; see {root}/sshd-{port}.log")
+            log = root / f"sshd-{port}.log"
+            print(log.read_text(errors="replace") if log.exists() else f"(no {log})")
+            if windows:
+                print(subprocess.run(["schtasks", "/Query", "/V", "/FO", "LIST",
+                                      "/TN", f"sshtune-rig-{port + offset}"],
+                                     capture_output=True, text=True).stdout)
+            raise SystemExit(f"sshd on {port + offset} did not start")
     variables = {"SSHTUNE_RIG": "1", "SSHTUNE_RIG_DIR": str(root),
                  "SSHTUNE_RIG_USER": getpass.getuser(), "SSHTUNE_RIG_PORT_OFFSET": str(offset)}
     if os.environ.get("GITHUB_ENV"):           # for the CI job's later steps

@@ -17,6 +17,9 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 from PyInstaller.utils.hooks.gi import GiModuleInfo
 
 ROOT = Path(SPECPATH).resolve().parents[1]
+# collect_submodules("sshtune") imports the package: without this it finds
+# nothing, quietly, and the bundle has no sshtune at all.
+sys.path.insert(0, str(ROOT / "src"))
 VENDOR = ROOT / "vendor"
 icon_file = ROOT / "packaging" / "windows" / "sshtune.ico"
 
@@ -47,7 +50,10 @@ for name in ("COPYING", "NOTICE"):
     datas.append((_require(VENDOR / "gtk" / "share" / "licenses" / "gtkghostty" / name,
                            "run scripts/fetch-gtk.py"), "share/licenses/gtkghostty"))
 
-hiddenimports = collect_submodules("sshtune") + collect_submodules("gi") + ghostty_hiddenimports
+sshtune_modules = collect_submodules("sshtune")
+if "sshtune.__main__" not in sshtune_modules:
+    raise SystemExit(f"collect_submodules('sshtune') found {len(sshtune_modules)} modules, no __main__")
+hiddenimports = sshtune_modules + collect_submodules("gi") + ghostty_hiddenimports
 hiddenimports += ["gi._gi_cairo", "gi.repository.cairo", "cairo",
                   "gi.repository.Gtk", "gi.repository.Gdk", "gi.repository.Adw",
                   "gi.repository.GtkSource"]       # GtkGhostty: collected above
