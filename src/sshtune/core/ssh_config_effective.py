@@ -14,6 +14,7 @@ import socket
 from dataclasses import dataclass
 from typing import Dict, FrozenSet, List, Optional, Sequence, Set, Union
 
+from ..platform import flatpak
 from ..platform.paths import (
     direct_f_workaround_for_unmapped_user_ssh_config,
     include_base_dir,
@@ -119,7 +120,7 @@ def discover_ssh_config_paths(
         if absolute in visited:
             return
         try:
-            with open(absolute, encoding="utf-8", newline="") as handle:
+            with open(flatpak.readable(absolute), encoding="utf-8", newline="") as handle:
                 lines = split_config_lines(handle.read())
         except (OSError, UnicodeError) as exc:
             logger.warning("Cannot read SSH config include %s: %s", absolute, exc)
@@ -153,10 +154,10 @@ def discover_ssh_config_paths(
                 else:
                     watch_paths.add(expanded)
                     watch_paths.add(os.path.dirname(expanded) or ".")
-                for matched in sorted(glob.glob(expanded)):
-                    if os.path.isdir(matched):
+                for matched in sorted(flatpak.glob(expanded)):
+                    if flatpak.isdir(matched):
                         watch_paths.add(os.path.abspath(matched))
-                        for child in sorted(glob.glob(os.path.join(matched, "*"))):
+                        for child in sorted(flatpak.glob(os.path.join(matched, "*"))):
                             resolve(child, depth + 1, stack)
                     else:
                         resolve(matched, depth + 1, stack)
@@ -472,7 +473,7 @@ def _parse_walk_lines(path: str) -> Optional[list]:
     and comments are dropped. None when the file cannot be read.
     """
     try:
-        with open(path, encoding="utf-8", newline="") as handle:
+        with open(flatpak.readable(path), encoding="utf-8", newline="") as handle:
             lines = split_config_lines(handle.read())
     except (OSError, UnicodeError):
         return None
@@ -511,9 +512,9 @@ def _include_children(base_dir: str, line: str) -> List[str]:
         expanded = os.path.expanduser(os.path.expandvars(expand_ssh_tokens(pattern)))
         if not os.path.isabs(expanded):
             expanded = os.path.join(base_dir, expanded)
-        for matched in sorted(glob.glob(os.path.abspath(expanded))):
-            if os.path.isdir(matched):
-                children.extend(sorted(glob.glob(os.path.join(matched, "*"))))
+        for matched in sorted(flatpak.glob(os.path.abspath(expanded))):
+            if flatpak.isdir(matched):
+                children.extend(sorted(flatpak.glob(os.path.join(matched, "*"))))
             else:
                 children.append(matched)
     return children
@@ -712,6 +713,10 @@ def openssh_system_config() -> Optional[str]:
     import shutil
 
     candidates: List[str] = []
+    if flatpak.in_flatpak():
+        # The host's file, read through /run/host/etc: the runtime's own
+        # /etc/ssh is not what the user's ssh reads.
+        return "/etc/ssh/ssh_config" if flatpak.isfile("/etc/ssh/ssh_config") else None
     if os.name == "nt":
         program_data = os.environ.get("PROGRAMDATA")
         if program_data:

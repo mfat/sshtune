@@ -6,6 +6,12 @@ import logging
 logger = logging.getLogger(__name__)
 _loaded = None
 
+def _in_flatpak() -> bool:
+    from ..platform.flatpak import in_flatpak
+
+    return in_flatpak()
+
+
 #: The bundled copy's libraries, dependency first (meson option gtkghostty).
 _BUNDLED_LIBRARIES = ("libghostty-vt.so.1", "libgtkghostty-1.so.0")
 
@@ -31,6 +37,11 @@ def _use_bundled_widget() -> None:
 def terminal_module():
     """The GtkGhostty GI module, or None when it is not installed."""
     global _loaded
+    if _loaded is None and _in_flatpak():
+        # Step 2 of the Flatpak (docs/architecture.md): the terminal has to
+        # be made on the host, by a helper. Until then no Test Terminal.
+        logger.info("Flatpak: the Test Terminal needs its host helper (not yet)")
+        _loaded = False
     if _loaded is None:
         try:
             _use_bundled_widget()

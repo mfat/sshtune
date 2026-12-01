@@ -18,13 +18,13 @@ What OpenSSH does, verified with OpenSSH 10.2 (Ubuntu build):
 """
 from __future__ import annotations
 
-import glob
 import os
 import stat
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional, Sequence, Tuple
 
+from ..platform import flatpak
 from ..platform.paths import openssh_user_dir
 from .advanced_config_fields import KEY_MISSING, KEY_OPEN, key_file_status
 from .ssh_config_blocks import scan_blocks
@@ -96,7 +96,7 @@ def _include_unmatched(value: str, base_dir: str) -> List[str]:
             continue
         if not os.path.isabs(expanded):
             expanded = os.path.join(base_dir, expanded)
-        if not glob.glob(os.path.abspath(expanded)):
+        if not flatpak.glob(os.path.abspath(expanded)):
             unmatched.append(pattern)
     return unmatched
 

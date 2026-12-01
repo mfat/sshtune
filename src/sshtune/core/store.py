@@ -22,6 +22,7 @@ from typing import List, Mapping, Optional
 from ..errors import ErrorCode, SshtuneError
 from ..models import SshConfigFileRef, SshConfigText
 from ..platform.fs import fsync_directory, makedirs_private
+from ..platform import flatpak
 from ..platform.paths import include_base_dir
 from .ssh_config_document import include_patterns, split_config_lines
 
@@ -120,7 +121,7 @@ def _resolve_config_files(
                 unreadable.append((path, "it is not valid UTF-8 text"))
                 return None
         try:
-            return split_config_lines(path.read_bytes().decode("utf-8"))
+            return split_config_lines(Path(flatpak.readable(str(path))).read_bytes().decode("utf-8"))
         except FileNotFoundError:
             return _MISSING  # missing include -> tolerated, treated as empty
         except UnicodeError:
@@ -177,12 +178,12 @@ def _resolve_config_files(
                     else:
                         watch_paths.add(Path(expanded))
                         watch_paths.add(Path(expanded).parent)
-                for matched in sorted(glob.glob(expanded)):
+                for matched in sorted(flatpak.glob(expanded)):
                     matched_path = Path(matched)
-                    if matched_path.is_dir():
+                    if flatpak.isdir(str(matched_path)):
                         if watch_paths is not None:
                             watch_paths.add(matched_path.resolve())
-                        for fname in sorted(glob.glob(os.path.join(matched, "*"))):
+                        for fname in sorted(flatpak.glob(os.path.join(matched, "*"))):
                             _resolve(Path(fname), depth + 1, stack)
                     else:
                         _resolve(matched_path, depth + 1, stack)
@@ -238,7 +239,7 @@ def _compute_revision(
         try:
             data = overrides.get(resolved)
             if data is None:
-                data = path.read_bytes()
+                data = Path(flatpak.readable(str(path))).read_bytes()
         except OSError as exc:
             raise _config_error("SSH configuration could not be read completely") from exc
         hasher.update(resolved.as_posix().encode("utf-8"))
@@ -441,7 +442,7 @@ def _atomic_write_text(
 def read_text_exact(path: Path) -> str:
     """The text of *path* as stored: UTF-8, newlines untouched (CRLF, a
     missing final newline and a BOM all survive a load and save)."""
-    return path.read_bytes().decode("utf-8")
+    return Path(flatpak.readable(str(path))).read_bytes().decode("utf-8")
 
 
 def display_name(path: Path) -> str:

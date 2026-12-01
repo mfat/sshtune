@@ -57,6 +57,7 @@ from ..models import (
 )
 from ..platform.fs import makedirs_private
 from ..platform.paths import openssh_user_dir
+from ..platform import flatpak
 from ..platform.appimage_env import host_environment
 from ..platform.process import hidden_console_kwargs
 from .ssh_config_blocks import GLOBAL, keyword_of, scan_blocks
@@ -168,7 +169,7 @@ def exec_commands(
                         continue
                     seen.add(path)
                     try:
-                        with open(path, encoding="utf-8", newline="") as handle:
+                        with open(flatpak.readable(path), encoding="utf-8", newline="") as handle:
                             scan(handle.read(), depth + 1)
                     except (OSError, UnicodeError):
                         continue
@@ -179,7 +180,7 @@ def exec_commands(
 
 def _read_exact(path: str) -> str:
     try:
-        with open(path, encoding="utf-8", newline="") as handle:
+        with open(flatpak.readable(path), encoding="utf-8", newline="") as handle:
             return handle.read()
     except (OSError, UnicodeError):
         return ""
@@ -261,7 +262,7 @@ def _system_copy(system: str, directory: str) -> Optional[str]:
     file. The copy spells those paths out.
     """
     try:
-        with open(system, encoding="utf-8", newline="") as handle:
+        with open(flatpak.readable(system), encoding="utf-8", newline="") as handle:
             text = handle.read()
     except (OSError, UnicodeError):
         return None
@@ -376,7 +377,7 @@ def _mirror_tree(
         else:
             visiting.add(real)
             try:
-                with open(real, encoding="utf-8", newline="") as handle:
+                with open(flatpak.readable(real), encoding="utf-8", newline="") as handle:
                     text, leads = rewritten(handle.read(), depth)
             except (OSError, UnicodeError):
                 text, leads = "", False
@@ -447,7 +448,15 @@ class _Run:
 def _stop(process: "subprocess.Popen") -> None:
     """End ``ssh`` and whatever a ``Match exec`` started under it."""
     try:
-        if os.name != "nt":
+        if flatpak.in_flatpak():
+            # flatpak-spawn passes SIGTERM on to the host's ssh; a SIGKILL
+            # would end flatpak-spawn alone and leave ssh running.
+            os.killpg(process.pid, signal.SIGTERM)
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+        elif os.name != "nt":
             os.killpg(process.pid, signal.SIGKILL)
         else:
             # Windows has no process groups to kill: ending ssh leaves what
@@ -486,7 +495,7 @@ def _query(
     command.extend(["-G", host])
     try:
         process = subprocess.Popen(
-            command,
+            flatpak.host_command(command),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             stdin=subprocess.DEVNULL,
@@ -630,7 +639,8 @@ def evaluate_draft(
     # A file still open on Windows (a Match exec command that outlived ssh)
     # must not turn a finished evaluation into an error.
     with tempfile.TemporaryDirectory(
-        prefix="sshtune-config-draft-", ignore_cleanup_errors=True
+        prefix="sshtune-config-draft-", ignore_cleanup_errors=True,
+        dir=flatpak.launch_dir(),       # where the host's ssh can read it
     ) as directory:
         if sys.platform == "win32":
             # Python 3.13+ gives the folder an OWNER RIGHTS entry that every

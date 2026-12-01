@@ -1,0 +1,74 @@
+app-id: io.github.mfat.sshtune
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+# Zig 0.17 builds libghostty-vt for the gtkghostty terminal widget.
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.ziglang
+command: sshtune
+separate-locales: false
+
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  # The user's SSH configuration, keys and known_hosts: what sshtune edits
+  # and checks. :create, so a first configuration can be written.
+  - --filesystem=~/.ssh:create
+  # The system-wide /etc/ssh/ssh_config (and what it includes), which the
+  # user's ssh reads after ~/.ssh/config; seen in the sandbox under
+  # /run/host/etc. Read-only.
+  - --filesystem=host-etc:ro
+  # sshtune shows what the user's own ssh does, so every ssh (ssh -G, Quick
+  # Check, the Test Terminal) runs on the host: flatpak-spawn --host. No
+  # network permission: the network is the host ssh's.
+  - --talk-name=org.freedesktop.Flatpak
+
+cleanup:
+  - '/include'
+  - '/lib/pkgconfig'
+  - '/share/man'
+  - '*.la'
+  - '*.a'
+
+modules:
+  # libghostty-vt (Ghostty's terminal core) for the gtkghostty widget, built
+  # offline from the release and its dependency tarballs (as SSH Pilot's
+  # manifest does).
+  - name: libghostty-vt
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/ziglang
+    build-commands:
+      # The Zig cache must start empty with Zig 0.17 (upstream).
+      - >-
+        ZIG_GLOBAL_CACHE_DIR=$PWD/zig-cache zig build --prefix /app
+        --system $PWD/deps -Doptimize=ReleaseFast -Dcpu=baseline -Dstrip=true
+      - >-
+        install -Dm644 deps/libghostty-vt-third-party.json
+        /app/share/licenses/$FLATPAK_ID/libghostty-vt/third-party.json
+    cleanup:
+      - /lib/cmake
+      - /lib/libghostty-vt.so
+    sources:
+      - type: archive
+        url: https://release.files.ghostty.org/libghostty-vt/1.0.0/libghostty-vt-1.0.0.tar.gz
+        sha256: 4a6ef758be721923e1969e7b81b443dcc92d8dd3fb5a39600c03a8817a753676
+      - type: archive
+        url: https://release.files.ghostty.org/libghostty-vt/1.0.0/libghostty-vt-1.0.0-deps.tar.gz
+        sha256: 4d5ea5e448e4c7ea8fb55ccbaa8668f2a97d44f438cee831e2b7ecd162d85c29
+        dest: deps
+
+  - name: sshtune
+    buildsystem: meson
+    config-opts:
+      # Build the gtkghostty widget against the libghostty-vt module above,
+      # and fail rather than silently drop it; that module already puts the
+      # library in /app/lib, so no private copy.
+      - -Dgtkghostty=enabled
+      - -Dbundle_libghostty_vt=false
+    sources:
+      # The checkout (local builds). A Flathub copy names a git tag instead.
+      - type: dir
+        path: ..

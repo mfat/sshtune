@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Tuple
 
 from ..models import EvaluateSshConfigDraftRequest, SshConfigDraftEvaluation
+from ..platform import flatpak
 from ..platform.appimage_env import host_environment
 from ..platform.process import hidden_console_kwargs
 from .ssh_config_draft import write_draft_for_launch
@@ -141,8 +142,8 @@ class Launch:
 def prepare(backend, text: str, file: str, parent: Optional[str] = None) -> Optional[Launch]:
     """Write the draft where ``ssh`` can read it. None when the
     configuration does not read *file*. *parent*: where the private folder
-    goes (the Flatpak needs one the host can see)."""
-    directory = tempfile.mkdtemp(prefix="sshtune-test-", dir=parent)
+    goes (default: in the Flatpak, one the host's ssh can see)."""
+    directory = tempfile.mkdtemp(prefix="sshtune-test-", dir=parent or flatpak.launch_dir())
     if sys.platform == "win32":
         from ..platform.windows.acl import drop_owner_rights
 
@@ -171,7 +172,7 @@ def ssh_environment() -> Dict[str, str]:
 
 
 def quick_check_argv(launch: Launch, target: Target, ssh: str = "ssh") -> List[str]:
-    return [
+    return flatpak.host_command([
         ssh, "-F", launch.config, "-vv", "-T",
         "-o", "BatchMode=yes",
         "-o", f"ConnectTimeout={min(QUICK_CHECK_TIMEOUT, 15)}",
@@ -179,7 +180,7 @@ def quick_check_argv(launch: Launch, target: Target, ssh: str = "ssh") -> List[s
         "-o", "ClearAllForwardings=yes",
         "-o", "PermitLocalCommand=no",
         *target.ssh_args(), "exit",
-    ]
+    ])
 
 
 def terminal_argv(launch: Launch, target: Target, log: str, ssh: str = "ssh") -> List[str]:
