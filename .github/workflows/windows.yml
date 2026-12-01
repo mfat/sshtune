@@ -15,6 +15,11 @@ on:
 permissions:
   contents: write
 
+# A newer push replaces a run still going (manual runs are kept).
+concurrency:
+  group: windows-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
 jobs:
   windows:
     runs-on: windows-2025
