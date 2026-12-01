@@ -102,19 +102,16 @@ jobs:
             XDG_CONFIG_HOME="$RUNNER_TEMP/gui/config" XDG_DATA_HOME="$RUNNER_TEMP/gui/data" \
             python3 -m pytest -q -rs --durations=0 tests/gui
 
-      # macOS ssh's -v output, kept for the trace parser's fixtures.
-      - name: Capture an ssh trace
+      # macOS ssh's -v logs, every case the trace parser's fixtures cover
+      # (tests/fixtures/trace), uploaded for review and committing.
+      - name: Capture ssh traces
         if: always()
         run: |
-          set -u
+          set -eu
           eval "$(python3 scripts/local-sshd-rig.py up "$RUNNER_TEMP/rig2")"
-          rig="$RUNNER_TEMP/rig2"
-          cp "$rig/keys/id_nopass" "$RUNNER_TEMP/id" && chmod 600 "$RUNNER_TEMP/id"
-          ssh -v -F /dev/null -o BatchMode=yes -o IdentitiesOnly=yes -i "$RUNNER_TEMP/id" \
-            -o UserKnownHostsFile="$rig/known_hosts" -o GlobalKnownHostsFile=/dev/null \
-            -p 2201 "$USER@127.0.0.1" true 2> "trace-macos-$(ssh -V 2>&1 | cut -d, -f1 | tr ' ' _).txt"
-          echo "ssh exit $?"
-          python3 scripts/local-sshd-rig.py down "$rig"
+          trap 'python3 scripts/local-sshd-rig.py down "$RUNNER_TEMP/rig2"' EXIT
+          python3 scripts/capture-trace-fixtures.py \
+            "trace-fixtures/macos-$(ssh -V 2>&1 | cut -d, -f1 | tr ' ' _)-${{ matrix.arch }}"
 
       - name: Build the app
         run: packaging/macos/build-app.sh
@@ -140,7 +137,7 @@ jobs:
             dist/*.dmg
             dist/*.dmg.sha256
             build-env.txt
-            trace-macos-*.txt
+            trace-fixtures/
             smoke/
           if-no-files-found: ignore
 
