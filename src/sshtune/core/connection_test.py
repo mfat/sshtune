@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Tuple
 
 from ..models import EvaluateSshConfigDraftRequest, SshConfigDraftEvaluation
+from ..platform.appimage_env import host_environment
 from ..platform.process import hidden_console_kwargs
 from .ssh_config_draft import write_draft_for_launch
 from .target import Target, parse_target
@@ -163,7 +164,7 @@ def prepare(backend, text: str, file: str, parent: Optional[str] = None) -> Opti
 def ssh_environment() -> Dict[str, str]:
     """The environment ssh runs in: the user's, without an askpass
     helper, so ssh asks in the terminal (or, in BatchMode, not at all)."""
-    env = dict(os.environ)
+    env = host_environment()           # not the AppImage's own paths
     for name in _SCRUBBED_ENV:
         env.pop(name, None)
     return env

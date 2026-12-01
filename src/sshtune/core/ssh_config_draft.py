@@ -57,6 +57,7 @@ from ..models import (
 )
 from ..platform.fs import makedirs_private
 from ..platform.paths import openssh_user_dir
+from ..platform.appimage_env import host_environment
 from ..platform.process import hidden_console_kwargs
 from .ssh_config_blocks import GLOBAL, keyword_of, scan_blocks
 from .ssh_config_document import (
@@ -491,6 +492,9 @@ def _query(
             stdin=subprocess.DEVNULL,
             text=True,
             start_new_session=os.name != "nt",
+            # The host's environment: in the AppImage, AppRun's GTK paths
+            # are not for ssh nor for the Match exec commands it runs.
+            env=host_environment(),
             **hidden_console_kwargs(),
         )
     except OSError as error:

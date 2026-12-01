@@ -307,6 +307,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         help=_("configuration file to open (default: ~/.ssh/config)"),
     )
     parser.add_argument("--verbose", action="store_true", help=_("log debug messages"))
+    parser.add_argument("--version", action="version", version=f"sshtune {__version__}")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING)
     i18n.bind()

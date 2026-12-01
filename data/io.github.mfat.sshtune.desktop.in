@@ -6,6 +6,6 @@ Exec=sshtune %F
 Icon=io.github.mfat.sshtune
 Terminal=false
 Type=Application
-Categories=Development;Network;Utility;GTK;
+Categories=Network;RemoteAccess;GTK;
 Keywords=ssh;ssh_config;openssh;configuration;
 StartupNotify=true
