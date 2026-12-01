@@ -1,0 +1,2 @@
+# rpmlint overrides for the sshtune package. Only genuinely inapplicable
+# checks belong here; anything else is fixed in packaging/fedora/rpm.spec.

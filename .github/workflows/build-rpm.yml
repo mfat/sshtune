@@ -1,0 +1,109 @@
+name: Build RPM Package
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-rpm:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    # The oldest Fedora still supported: the compiled gtkghostty links only
+    # against what that release has, so the same RPM also installs on newer
+    # ones (checked: built on 44, runs on 45). Bump when it reaches end of life.
+    container: fedora:44
+
+    steps:
+      - name: Install git
+        run: dnf install -y git-core
+
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          dnf install -y --disablerepo=fedora-cisco-openh264 \
+            rpm-build rpmdevtools rpmlint dnf5-plugins python3
+          dnf builddep -y --disablerepo=fedora-cisco-openh264 packaging/fedora/rpm.spec
+
+      - name: Extract version
+        id: version
+        run: echo "version=$(rpmspec -q --srpm --qf '%{version}\n' packaging/fedora/rpm.spec)" >> "$GITHUB_OUTPUT"
+
+      - name: Create source tarball
+        run: |
+          set -eu
+          rpmdev-setuptree
+          VER='${{ steps.version.outputs.version }}'
+          git config --global --add safe.directory "$PWD"
+          git archive --format=tar.gz --prefix="sshtune-${VER}/" \
+            -o ~/rpmbuild/SOURCES/sshtune-${VER}.tar.gz HEAD
+
+      # libghostty-vt for the bundled gtkghostty: the archive gtkghostty's CI
+      # builds and tests, pinned by checksum, so no Zig here.
+      - name: Fetch libghostty-vt
+        run: |
+          python3 packaging/libghostty-vt/build.py --prebuilt --prefix /opt/ghostty-vt
+          echo "PKG_CONFIG_PATH=/opt/ghostty-vt/lib/pkgconfig" >> "$GITHUB_ENV"
+
+      - name: Build RPM package
+        run: |
+          rpmbuild -ba packaging/fedora/rpm.spec
+          mkdir -p artifacts
+          find ~/rpmbuild/RPMS ~/rpmbuild/SRPMS -name '*.rpm' -exec cp {} artifacts/ \;
+          ls -la artifacts/
+
+      - name: Verify package contents
+        run: |
+          set -eu
+          RPM=$(ls artifacts/sshtune-[0-9]*.$(uname -m).rpm | head -1)
+          contents=$(rpm -qlp "$RPM")
+          for path in \
+            /usr/bin/sshtune \
+            /usr/share/applications/io.github.mfat.sshtune.desktop \
+            /usr/share/metainfo/io.github.mfat.sshtune.metainfo.xml \
+            /usr/share/icons/hicolor/scalable/apps/io.github.mfat.sshtune.svg \
+            /usr/share/sshtune/sshtune/app.py \
+            /usr/lib64/sshtune/libgtkghostty-1.so.0 \
+            /usr/lib64/sshtune/libghostty-vt.so.1 \
+            /usr/lib64/sshtune/girepository-1.0/GtkGhostty-1.typelib \
+            /usr/lib64/sshtune/licenses/libghostty-vt/LICENSE \
+          ; do
+            grep -qx "$path" <<<"$contents" || { echo "::error::missing $path"; exit 1; }
+          done
+
+      - name: Install and run
+        run: |
+          set -eu
+          dnf install -y ./artifacts/sshtune-[0-9]*.$(uname -m).rpm
+          printf 'Host web\n  HostName 10.0.0.5\n' > /tmp/c.conf
+          sshtune check -F /tmp/c.conf web
+          sshtune lint -F /tmp/c.conf
+          python3 -c "import sys; sys.path.insert(0, '/usr/share/sshtune'); from sshtune.gtk.terminal_support import terminal_module; assert terminal_module() is not None"
+
+      - name: Rpmlint
+        run: rpmlint -r packaging/fedora/sshtune.rpmlintrc artifacts/sshtune-[0-9]*.$(uname -m).rpm
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rpm-packages-${{ steps.version.outputs.version }}-${{ matrix.runner }}
+          path: artifacts/sshtune-[0-9]*.rpm
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            artifacts/sshtune-[0-9]*.x86_64.rpm
+            artifacts/sshtune-[0-9]*.aarch64.rpm
+          generate_release_notes: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
