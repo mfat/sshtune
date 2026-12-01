@@ -28,6 +28,7 @@ REQUIRED_GLOBS = [
     ("GSettings schemas", "_internal/share/glib-2.0/schemas/gschemas.compiled"),
     ("pixbuf loaders cache", "_internal/lib/gdk-pixbuf/loaders.cache"),
     ("app icon", "_internal/sshtune/data/icons/hicolor/scalable/apps/io.github.mfat.sshtune.svg"),
+    ("translations", "_internal/sshtune/locale/*/LC_MESSAGES/sshtune.mo"),
 ]
 
 

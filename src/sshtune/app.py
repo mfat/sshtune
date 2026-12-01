@@ -297,6 +297,7 @@ class SshtuneApplication(Adw.Application):
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    i18n.bind()                     # before any text, the --help texts included
     parser = argparse.ArgumentParser(
         prog="sshtune",
         description=_("Edit, inspect and test OpenSSH client configuration."),
@@ -310,7 +311,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--version", action="version", version=f"sshtune {__version__}")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING)
-    i18n.bind()
+    if i18n.is_rtl(i18n.ui_language()):
+        # Persian and the like: GTK takes its direction from its own
+        # catalogue, which follows neither a LANGUAGE sshtune set (macOS,
+        # Windows) nor a language GTK has no translation for.
+        Gtk.Widget.set_default_direction(Gtk.TextDirection.RTL)
     roots = args.config or [default_root()]
     return SshtuneApplication(
         [os.path.abspath(os.path.expanduser(r)) for r in roots]

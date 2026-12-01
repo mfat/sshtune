@@ -15,8 +15,10 @@ configure_file(
 
 install_subdir('sshtune',
   install_dir: moduledir,
+  # locale/: the compiled catalogues for checkouts and the macOS and Windows
+  # bundles; an install gets them in localedir from po/ (i18n.gettext).
   exclude_directories: ['__pycache__', 'core/__pycache__', 'gtk/__pycache__',
-                        'platform/__pycache__', 'platform/windows/__pycache__'],
+                        'platform/__pycache__', 'platform/windows/__pycache__', 'locale'],
 )
 
 configure_file(

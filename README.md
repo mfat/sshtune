@@ -48,6 +48,10 @@ Tested systems (packages installed, app started, a configuration evaluated):
 
 Any Linux with the versions above should work. The macOS and Windows builds are tested in CI, not yet on people's own machines.
 
+## Translations
+
+German, Spanish, Persian, French, Portuguese, Brazilian Portuguese, Russian and Simplified Chinese (`po/`). sshtune follows the system language, on macOS and Windows too. After changing text, run `scripts/update-translations.sh`, translate what it reports as untranslated in `po/*.po`, and run it again; `tests/test_translations.py` fails while a catalogue is behind.
+
 ## Running from source
 
 See [Requirements](#requirements).

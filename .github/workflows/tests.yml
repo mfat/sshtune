@@ -15,7 +15,7 @@ jobs:
           echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
           sudo apt-get update
           sudo apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
-            openssh-client bubblewrap python3-pytest python3-pyflakes \
+            openssh-client bubblewrap python3-pytest python3-pyflakes python3-polib \
             meson ninja-build gettext desktop-file-utils appstream libgtk-4-bin
       - name: Lint
         run: python3 -m pyflakes src/sshtune tests

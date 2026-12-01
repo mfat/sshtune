@@ -13,3 +13,4 @@ dist/
 .env
 /vendor/
 /.flatpak-builder/
+/po/sshtune.pot

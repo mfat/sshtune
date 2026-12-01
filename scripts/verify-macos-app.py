@@ -79,6 +79,12 @@ def run(app: Path, artifacts: Path) -> None:
     log(f"check: exit {out.returncode}\n{out.stdout}{out.stderr}")
     if out.returncode != 0 or "10.0.0.5" not in out.stdout:
         raise SystemExit("check did not resolve web to 10.0.0.5")
+    # The bundled translations (sshtune/locale), here German.
+    out = subprocess.run([str(exe), "check", "--help"], env=dict(env, LANGUAGE="de"),
+                         capture_output=True, text=True, timeout=60)
+    if "Zeigt, was OpenSSH" not in out.stdout:
+        raise SystemExit("check --help is not in German with LANGUAGE=de:\n" + out.stdout)
+    log("translations: German check --help")
     out = subprocess.run([exe, "lint", "-F", str(config)], env=env,
                          capture_output=True, text=True, timeout=120)
     log(f"lint: exit {out.returncode}\n{out.stdout}{out.stderr}")
