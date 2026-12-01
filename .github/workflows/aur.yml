@@ -1,0 +1,73 @@
+name: Publish to the AUR
+
+# A pushed tag v* pins the PKGBUILD to that tag's tarball, commits it to main
+# and publishes it to the AUR package `sshtune`. Nothing on the AUR side
+# follows releases: AUR helpers only see a new version once a new .SRCINFO is
+# pushed. Run it by hand (workflow_dispatch) to republish a version.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish (e.g. 0.1.1)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  aur:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Version
+        id: version
+        run: |
+          set -eu
+          VERSION='${{ inputs.version }}'
+          if [ -z "$VERSION" ]; then VERSION="${GITHUB_REF_NAME#v}"; fi
+          echo "version=${VERSION#v}" >> "$GITHUB_OUTPUT"
+
+      # The checksum covers the tarball GitHub generates for the tag, so the
+      # pinned PKGBUILD lands on main one commit after the tag.
+      - name: Update the Arch PKGBUILD
+        run: |
+          set -eu
+          VERSION='${{ steps.version.outputs.version }}'
+          scripts/update-arch-pkgbuild.sh "$VERSION"
+          if git diff --quiet; then
+            echo "PKGBUILD already pinned to v$VERSION."
+            exit 0
+          fi
+          git config user.name mfat
+          git config user.email 423263+mfat@users.noreply.github.com
+          git commit -am "Arch: pin the v$VERSION release tarball's checksum"
+          git push origin HEAD:main
+
+      - name: Check for the AUR key
+        id: aur
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: |
+          if [ -n "$AUR_SSH_PRIVATE_KEY" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No AUR_SSH_PRIVATE_KEY secret; skipping the AUR push."
+          fi
+
+      - name: Publish to the AUR
+        if: steps.aur.outputs.publish == 'true'
+        # v4.2.0, pinned by commit: this step is handed the AUR key.
+        uses: KSXGitHub/github-actions-deploy-aur@084b0d9b15415bf9cdb65d44dad1efe37a354050
+        with:
+          pkgname: sshtune
+          pkgbuild: packaging/ArchLinux/PKGBUILD
+          commit_username: mfat
+          commit_email: 423263+mfat@users.noreply.github.com
+          ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          commit_message: Update to ${{ steps.version.outputs.version }}

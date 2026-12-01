@@ -40,7 +40,7 @@ Tested systems (packages installed, app started, a configuration evaluated):
 - Ubuntu 24.04 LTS (deb)
 - Debian 13 (the same deb)
 - Fedora 44 and 45 (rpm built on 44)
-- Arch Linux (PKGBUILD, built from source with Zig 0.17)
+- Arch Linux (AUR package [`sshtune`](https://aur.archlinux.org/packages/sshtune), built from source with Zig 0.17)
 - AppImage: built on Ubuntu 24.04, runs on Ubuntu 22.04 (on its bundled glibc) and Fedora 45
 
 Any Linux with the versions above should work; Windows and macOS are not supported yet.
