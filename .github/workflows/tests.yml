@@ -1,5 +1,8 @@
 name: Tests
 
+# Every push: the unit tests, the connection tests against the system's own
+# sshd (scripts/local-sshd-rig.py) and the real-GTK window tests on a private
+# Xvfb display (scripts/run-gui-tests.sh), the Test Terminal ones included.
 on:
   push:
   pull_request:
@@ -14,15 +17,50 @@ jobs:
           # Mirrors answer 503 now and then; retry instead of failing the run.
           echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
           sudo apt-get update
-          sudo apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
-            openssh-client bubblewrap python3-pytest python3-pyflakes python3-polib \
-            meson ninja-build gettext desktop-file-utils appstream libgtk-4-bin
+          sudo apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-gtksource-5 \
+            openssh-client openssh-server bubblewrap xvfb xauth \
+            python3-pytest python3-pyflakes python3-polib \
+            meson ninja-build gettext desktop-file-utils appstream libgtk-4-bin \
+            libgtk-4-dev gobject-introspection libgirepository1.0-dev pkgconf
+
+      # The Test Terminal's widget, from the vendored source and libghostty-vt's
+      # pinned prebuilt archive; cached until either changes.
+      - name: Cache gtkghostty
+        id: gtkghostty
+        uses: actions/cache@v4
+        with:
+          path: ~/gtkghostty
+          key: gtkghostty-${{ runner.os }}-${{ hashFiles('subprojects/gtkghostty/VENDORED', 'packaging/libghostty-vt/build.py') }}
+      - name: Build gtkghostty
+        if: steps.gtkghostty.outputs.cache-hit != 'true'
+        run: scripts/build-gtkghostty.sh "$HOME/gtkghostty"
+      # The widget lands in lib/<multiarch>, libghostty-vt in lib/.
+      - name: Point the tests at gtkghostty
+        run: |
+          typelibs=$(dirname "$(find "$HOME/gtkghostty" -name GtkGhostty-1.typelib)")
+          echo "GI_TYPELIB_PATH=$typelibs" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$(dirname "$typelibs"):$HOME/gtkghostty/lib" >> "$GITHUB_ENV"
+
       - name: Lint
         run: python3 -m pyflakes src/sshtune tests
-      # GUI tests (tests/gui) and rig tests (tests/rig) skip unless asked for.
       - name: Unit tests
         run: python3 -m pytest -q tests
       - name: meson test (desktop entry, metainfo)
         run: |
           meson setup _build -Dgtkghostty=disabled
           meson test -C _build
+
+      # The system's sshd as this user on 127.0.0.1 (its variables go to the
+      # later steps through GITHUB_ENV).
+      - name: Start the local sshd rig
+        if: success() || failure()
+        run: python3 scripts/local-sshd-rig.py up "$RUNNER_TEMP/rig"
+      - name: Connection tests
+        if: success() || failure()
+        run: python3 -m pytest -q -rs tests/rig
+      - name: Window tests
+        if: success() || failure()
+        run: scripts/run-gui-tests.sh -q -rs
+      - name: Stop the rig
+        if: always()
+        run: python3 scripts/local-sshd-rig.py down "$RUNNER_TEMP/rig"
