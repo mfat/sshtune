@@ -1,0 +1,36 @@
+OpenSSH_9.9p2, LibreSSL 3.3.6
+debug1: Reading configuration data /home/user/.ssh/config
+debug1: /home/user/.ssh/config line 19: Applying options for rig-changed
+debug1: /home/user/.ssh/config line 22: Applying options for rig-*
+debug1: Authenticator provider $SSH_SK_PROVIDER did not resolve; disabling
+debug1: Connecting to 127.0.0.1 [127.0.0.1] port 2201.
+debug1: fd 3 clearing O_NONBLOCK
+debug1: Connection established.
+debug1: identity file /home/user/.ssh/id_nopass type 3
+debug1: identity file /home/user/.ssh/id_nopass-cert type -1
+debug1: Local version string SSH-2.0-OpenSSH_9.9
+debug1: Remote protocol version 2.0, remote software version OpenSSH_9.9
+debug1: compat_banner: match: OpenSSH_9.9 pat OpenSSH* compat 0x04000000
+debug1: Authenticating to 127.0.0.1:2201 as 'pilot'
+debug1: SSH2_MSG_KEXINIT sent
+debug1: SSH2_MSG_KEXINIT received
+debug1: kex: algorithm: sntrup761x25519-sha512
+debug1: kex: host key algorithm: ssh-ed25519
+debug1: kex: server->client cipher: chacha20-poly1305@openssh.com MAC: <implicit> compression: none
+debug1: kex: client->server cipher: chacha20-poly1305@openssh.com MAC: <implicit> compression: none
+debug1: expecting SSH2_MSG_KEX_ECDH_REPLY
+debug1: SSH2_MSG_KEX_ECDH_REPLY received
+debug1: Server host key: ssh-ed25519 SHA256:tJa3ijUS8XP5m/9uCKGm/ujmL8C28w3J9Fa3fb/8U7k
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+IT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!
+Someone could be eavesdropping on you right now (man-in-the-middle attack)!
+It is also possible that a host key has just been changed.
+The fingerprint for the ED25519 key sent by the remote host is
+SHA256:tJa3ijUS8XP5m/9uCKGm/ujmL8C28w3J9Fa3fb/8U7k.
+Please contact your system administrator.
+Add correct host key in /home/user/.ssh/known_hosts_changed to get rid of this message.
+Offending ED25519 key in /home/user/.ssh/known_hosts_changed:1
+Host key for [127.0.0.1]:2201 has changed and you have requested strict checking.
+Host key verification failed.
