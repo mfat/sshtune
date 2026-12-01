@@ -1,14 +1,14 @@
 name: macOS
 
 # Tests sshtune on macOS (unit, connection tests against the system's sshd,
-# real-GTK window tests) on every push; on tags and manual runs it also
-# builds the .app and DMG and smoke-tests the bundle. Tags attach the DMG to
-# their release.
+# real-GTK window tests), builds the .app and DMG and smoke-tests the bundle,
+# on Apple silicon and Intel. Tags attach the DMG to their release.
+# Not on every push: a macOS run installs the Homebrew GTK stack and builds
+# gtkghostty before any test can run. Tags, and manual runs
+# (gh workflow run build-macos.yml) after macOS-related changes.
 on:
   push:
-    branches: [main]
     tags: ['v*']
-    paths-ignore: ['README.md', 'docs/**']
   workflow_dispatch:
     inputs:
       homebrew_core_snapshot:
