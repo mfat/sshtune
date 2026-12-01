@@ -19,6 +19,8 @@ jobs:
 
       - name: Install build dependencies
         run: |
+          # Mirrors answer 503 now and then; retry instead of failing the run.
+          echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             meson ninja-build gettext desktop-file-utils appstream \

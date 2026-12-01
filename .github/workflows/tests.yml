@@ -11,6 +11,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install dependencies
         run: |
+          # Mirrors answer 503 now and then; retry instead of failing the run.
+          echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
           sudo apt-get update
           sudo apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
             openssh-client bubblewrap python3-pytest python3-pyflakes \
