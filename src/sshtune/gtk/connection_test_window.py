@@ -332,7 +332,10 @@ class ConnectionTestWindow(Adw.Window):
                 handle.seek(self._log_offset)
                 chunk = handle.read()
                 self._log_offset = handle.tell()
-        except OSError:
+        except OSError as error:
+            if not getattr(self, "_log_error_seen", False):
+                self._log_error_seen = True
+                logger.warning("Cannot read the ssh log %s: %s", self._log_path, error)
             chunk = ""
         if chunk:
             lines = chunk.split("\n")

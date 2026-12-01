@@ -106,9 +106,17 @@ def test_the_terminal_asks_for_the_passphrase(gtk_app, rig_root, open_root, wait
     text = lambda: (window.terminal.get_text() or "").lower()  # noqa: E731
     assert wait(lambda: "passphrase" in text(), 25)
     window._pty.write_data(b"pilotpass123\r")      # Enter, as a keyboard sends it (ConPTY needs it)
-    assert wait(lambda: window._trace.outcome(finished=False) == "ok", 25), (
-        f"terminal:\n{window.terminal.get_text()}\n"
-        "log:\n" + "\n".join(event.text for event in window._trace.events[-25:]))
+    if not wait(lambda: window._trace.outcome(finished=False) == "ok", 25):
+        log = window._log_path
+        try:
+            with open(log, "rb") as handle:
+                head = handle.read(600)
+        except OSError as error:
+            head = f"cannot open: {error!r}"
+        pytest.fail(f"terminal:\n{window.terminal.get_text()}\n"
+                    f"log {log}: exists={os.path.exists(log)} "
+                    f"size={os.path.getsize(log) if os.path.exists(log) else '-'}\n{head!r}\n"
+                    "trace:\n" + "\n".join(event.text for event in window._trace.events[-25:]))
     assert "debug1" not in text()
     window._pty.write_data(b"exit\r")
     assert wait(lambda: not window._running, 20)
