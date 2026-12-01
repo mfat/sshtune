@@ -66,6 +66,17 @@ def _ssh_g(args, host):
     ]
 
 
+def _ssh_compression_yes() -> str:
+    """What this ssh reports for ``Compression yes``: "yes", or "UNKNOWN"
+    from an ssh built without zlib (macOS's, OpenSSH 9.9p2 / LibreSSL)."""
+    import subprocess
+
+    out = subprocess.run(["ssh", "-G", "-F", os.devnull, "-o", "Compression=yes", "x"],
+                         capture_output=True, text=True).stdout
+    return next((line.split(None, 1)[1] for line in out.splitlines()
+                 if line.startswith("compression ")), "")
+
+
 def _pairs(evaluation):
     return [[item.key, item.value] for item in evaluation.values]
 
@@ -357,7 +368,7 @@ def test_line_states_and_what_decided_a_shadowed_line(tmp_path):
     assert (lines[6].decided_line, lines[6].decided_block) == (3, "Host web1")
     assert (lines[7].decided_line, lines[7].decided_block) == (1, "")
     values = dict(_pairs(evaluation))
-    assert values["user"] == "first" and values["compression"] == "yes"
+    assert values["user"] == "first" and values["compression"] == _ssh_compression_yes()
     assert "user" not in evaluation.defaults and "addressfamily" in evaluation.defaults
 
 
