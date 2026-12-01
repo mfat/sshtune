@@ -58,8 +58,8 @@ def test_the_compiled_catalogue_matches(lang):
 def test_every_file_with_text_is_extracted():
     listed = set((PO / "POTFILES").read_text(encoding="utf-8").split())
     calls = re.compile(r"\b(?:_|ngettext|N_)\(")
-    missing = [str(path.relative_to(ROOT)) for path in (ROOT / "src" / "sshtune").rglob("*.py")
-               if calls.search(path.read_text(encoding="utf-8")) and str(path.relative_to(ROOT)) not in listed]
+    missing = [path.relative_to(ROOT).as_posix() for path in (ROOT / "src" / "sshtune").rglob("*.py")
+               if calls.search(path.read_text(encoding="utf-8")) and path.relative_to(ROOT).as_posix() not in listed]
     assert not missing
 
 
