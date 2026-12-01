@@ -19,7 +19,7 @@ sshtune is a standalone desktop application for editing, inspecting, testing and
 
 ## Status
 
-Milestone M2 (standalone app) done: open any configuration, see what ssh resolves for `user@host:port`, find problems ssh would complain about, and keep commands (`Match exec`) from running until you allow them. Connection testing works on Linux: Quick Check, and a Test Terminal with a trace of what the connection did. See the [roadmap](docs/roadmap.md).
+Milestone M2 (standalone app) done: open any configuration, see what ssh resolves for `user@host:port`, find problems ssh would complain about, and keep commands (`Match exec`) from running until you allow them. Connection testing works on Linux, macOS and Windows: Quick Check, and a Test Terminal with a trace of what the connection did. macOS and Windows builds come with the next release. See the [roadmap](docs/roadmap.md).
 
 ## Requirements
 
@@ -33,7 +33,7 @@ Milestone M2 (standalone app) done: open any configuration, see what ssh resolve
 | GtkSourceView 5 | optional: highlighting in the Raw view |
 | gtkghostty + libghostty-vt | optional: the Test Terminal (bundled in the packages) |
 
-These are the versions of the oldest system tested, Ubuntu 24.04. The connection trace was also checked against OpenSSH 8.9 and 9.2 logs.
+These are the versions of the oldest system tested, Ubuntu 24.04. The connection trace was also checked against OpenSSH 8.9 and 9.2 logs, macOS's ssh (9.9p2) and Win32-OpenSSH (9.5p2).
 
 Tested systems (packages installed, app started, a configuration evaluated):
 
@@ -43,7 +43,10 @@ Tested systems (packages installed, app started, a configuration evaluated):
 - Arch Linux (AUR package [`sshtune`](https://aur.archlinux.org/packages/sshtune), built from source with Zig 0.17)
 - AppImage: built on Ubuntu 24.04, runs on Ubuntu 22.04 (on its bundled glibc) and Fedora 45
 
-Any Linux with the versions above should work; Windows and macOS are not supported yet.
+- macOS 15, Apple silicon and Intel (.app in a DMG, with its own GTK; macOS 14 or later): on GitHub's macOS runners, also without Homebrew
+- Windows Server 2025 (installer and portable zip, with their own GTK; the system's OpenSSH): on GitHub's Windows runner
+
+Any Linux with the versions above should work. The macOS and Windows builds are tested in CI, not yet on people's own machines.
 
 ## Running from source
 
