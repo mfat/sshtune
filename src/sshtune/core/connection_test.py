@@ -183,6 +183,12 @@ def quick_check_argv(launch: Launch, target: Target, ssh: str = "ssh") -> List[s
     ])
 
 
+def terminal_ssh_argv(launch: Launch, target: Target, ssh: str = "ssh") -> List[str]:
+    """The Test Terminal's ssh itself (where something else sends its
+    stderr to the log: the Flatpak's host helper)."""
+    return [ssh, "-F", launch.config, "-v", *target.ssh_args()]
+
+
 def terminal_argv(launch: Launch, target: Target, log: str, ssh: str = "ssh") -> List[str]:
     """The Test Terminal's command. POSIX: ssh's diagnostics, its jump
     hosts' included, go to *log* through sh (arguments passed as positional

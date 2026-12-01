@@ -24,6 +24,7 @@ from ..core import connection_test as ct  # noqa: E402
 from ..core import trace as t  # noqa: E402
 from ..core.target import Target  # noqa: E402
 from . import connection_test_messages as messages  # noqa: E402
+from ..platform.flatpak import in_flatpak  # noqa: E402
 from .terminal_support import terminal_module  # noqa: E402
 
 logger = logging.getLogger(__name__)
@@ -299,14 +300,22 @@ class ConnectionTestWindow(Adw.Window):
         self._log_path = os.path.join(launch.directory, "ssh.log")
         open(self._log_path, "a").close()
         self._log_offset = 0
-        argv = ct.terminal_argv(launch, self._target, self._log_path)
-        env = [f"{k}={v}" for k, v in ct.ssh_environment().items() if k != "TERM"]
-        env.append("TERM=xterm-256color")
         try:
-            self._pty = terminal_module().Pty.spawn(
-                argv, env, None, self.terminal.get_columns(), self.terminal.get_rows())
-        except GLib.Error as error:
-            logger.error("Test Terminal could not start ssh: %s", error.message)
+            if in_flatpak():
+                # The PTY is made on the host, by a helper (gtk/host_pty.py).
+                from .host_pty import HostPty
+
+                self._pty = HostPty.spawn(
+                    ct.terminal_ssh_argv(launch, self._target), self._log_path,
+                    self.terminal.get_columns(), self.terminal.get_rows())
+            else:
+                argv = ct.terminal_argv(launch, self._target, self._log_path)
+                env = [f"{k}={v}" for k, v in ct.ssh_environment().items() if k != "TERM"]
+                env.append("TERM=xterm-256color")
+                self._pty = terminal_module().Pty.spawn(
+                    argv, env, None, self.terminal.get_columns(), self.terminal.get_rows())
+        except (GLib.Error, OSError) as error:
+            logger.error("Test Terminal could not start ssh: %s", getattr(error, "message", error))
             self._failed_to_start()
             return
         self._pty.attach(self.terminal)

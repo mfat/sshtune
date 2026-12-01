@@ -63,6 +63,8 @@ _PATTERNS = [
     ("no_more_methods", re.compile(r"^No more authentication methods to try\.$")),
 ]
 _PLAIN = [
+    # Before OpenSSH 10 the version line has no "debug1: " in front.
+    ("banner", re.compile(r"^OpenSSH_\d[^,]*, ")),
     ("resolve_failed", re.compile(r"^ssh: Could not resolve hostname (?P<host>\S+): (?P<reason>.+)$")),
     ("connect_failed", re.compile(
         r"^ssh: connect to host (?P<host>\S+) port (?P<port>\d+): (?P<reason>.+)$")),
@@ -114,6 +116,11 @@ class Trace:
         self._started = False           # its Authenticating line was seen
         self.config_applied: List[Tuple[str, int, str]] = []
         self.proxies: List[str] = []
+        #: ssh processes that wrote to this log (each prints its version
+        #: first), and how many of them have logged in: with jump hosts the
+        #: connection is up only when every one has.
+        self.processes = 0
+        self.logins = 0
         self.messages: List[str] = []   # lines ssh wrote for people, not debug
         self.failure: Optional[TraceEvent] = None
         self.exit_status: Optional[int] = None
@@ -161,7 +168,9 @@ class Trace:
     def _apply(self, event: TraceEvent) -> None:
         data, kind = event.data, event.kind
         upcoming = self._next
-        if kind == "config_applied":
+        if kind == "banner":
+            self.processes += 1
+        elif kind == "config_applied":
             self.config_applied.append((data["file"], int(data["line"]), data["pattern"]))
         elif kind in ("proxy", "proxy_jump"):
             # Said by the process that will talk through it, before the
@@ -192,6 +201,7 @@ class Trace:
         elif kind == "key_accepted":
             self.current.keys_accepted.append(data["key"])
         elif kind == "authenticated":
+            self.logins += 1
             leg = self.current
             leg.method_used = data["method"]
             leg.stages[AUTH] = OK
@@ -253,7 +263,9 @@ class Trace:
         otherwise a connection that has not failed is still ``running``."""
         failure = self.failure
         if failure is None:
-            if self.legs and self.legs[-1].stages[AUTH] == OK:
+            # Every ssh process logged in: a jump host's login alone is not
+            # the destination's (the destination's process logs in last).
+            if self.legs and self.legs[-1].stages[AUTH] == OK and self.logins >= self.processes:
                 return OUTCOME_OK
             return OUTCOME_UNKNOWN_FAILURE if finished else OUTCOME_RUNNING
         if failure.kind == "resolve_failed":

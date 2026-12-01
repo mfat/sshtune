@@ -94,3 +94,25 @@ def test_unknown_lines_are_kept():
     trace = t.parse("debug1: something new\nA banner from the server\n")
     assert [e.kind for e in trace.events] == ["other", "message"]
     assert trace.messages == ["A banner from the server"]
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_a_jump_host_login_alone_is_not_the_connection(version):
+    """Read live, a jump log must not say OK once the jump host logs in:
+    the destination logs in after it."""
+    lines = (FIXTURES / version / "jump.log").read_text().splitlines()
+    trace = t.Trace()
+    outcomes = []
+    for line in lines:
+        trace.feed(line)
+        outcomes.append((trace.logins, trace.outcome(finished=False)))
+    first_ok = next(index for index, (_l, outcome) in enumerate(outcomes) if outcome == t.OUTCOME_OK)
+    assert outcomes[first_ok][0] == 2                     # both logins seen
+    assert all(o != t.OUTCOME_OK for logins, o in outcomes if logins < 2)
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_the_version_line_is_no_message(version):
+    trace = t.parse((FIXTURES / version / "ok.log").read_text())
+    assert trace.processes == 1
+    assert not any(m.startswith("OpenSSH_") for m in trace.messages)
