@@ -63,9 +63,6 @@ class EditorWindow(AdvancedConfigWindow):
     def root_path(self) -> str:
         return str(self._client.store.root_path)
 
-    def _app_config(self):
-        return self._settings
-
     def _host_header_end(self, header) -> None:
         self.menu_button = Gtk.MenuButton(
             icon_name="open-menu-symbolic", tooltip_text=_("Main Menu"),
