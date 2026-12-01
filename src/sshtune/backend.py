@@ -27,7 +27,10 @@ class LocalBackend:
         self.store = ConfigStore(root_path)
         self.trust = trust if trust is not None else TrustStore()
         self._lock = threading.Lock()
-        self._generation = 0
+        #: The newest evaluation per caller ("channel"): a newer one cancels
+        #: an older one of the same caller only. Shared, the editor's next
+        #: keystroke cancelled a connection test's own check of the draft.
+        self._generations = {}
 
     def get_ssh_config_text(self, file: str = "") -> SshConfigText:
         return self.store.get_text(file)
@@ -38,17 +41,17 @@ class LocalBackend:
         return self.store.replace_text(request.text, request.expected_revision, request.file)
 
     def evaluate_ssh_config_draft(
-        self, request: EvaluateSshConfigDraftRequest
+        self, request: EvaluateSshConfigDraftRequest, channel: str = "editor"
     ) -> SshConfigDraftEvaluation:
         if type(request) is not EvaluateSshConfigDraftRequest:
             raise SshtuneError(ErrorCode.INVALID_REQUEST, "A draft request is required")
         with self._lock:
-            self._generation += 1
-            mine = self._generation
+            mine = self._generations.get(channel, 0) + 1
+            self._generations[channel] = mine
         try:
             return evaluate_draft(
                 request, self.context(request.file), self.trusted_commands(),
-                lambda: self._generation != mine,
+                lambda: self._generations[channel] != mine,
             )
         except DraftEvaluationCancelled:
             raise SshtuneError(

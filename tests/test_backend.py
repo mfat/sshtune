@@ -60,6 +60,32 @@ def test_a_newer_evaluation_supersedes_an_older_one(tmp_path):
     assert time.monotonic() - started < 10
 
 
+def test_a_connection_test_is_not_superseded_by_the_editor(tmp_path):
+    """Seen on the macOS runner: Quick Check failed to start because the
+    editor's next evaluation cancelled the test's own one."""
+    text = 'Match exec "sleep 2"\n    User x\n'
+    backend = _backend(tmp_path, text)
+    backend.trust_commands(["sleep 2"])
+    results = []
+
+    def test_check():
+        try:
+            results.append(backend.evaluate_ssh_config_draft(
+                EvaluateSshConfigDraftRequest(text=text, host="web"), channel="connection-test"
+            ).evaluated)
+        except SshtuneError as error:
+            results.append(error.code)
+
+    thread = threading.Thread(target=test_check)
+    thread.start()
+    time.sleep(0.5)
+    backend.evaluate_ssh_config_draft(
+        EvaluateSshConfigDraftRequest(text="Host web\n    User y\n", host="web")
+    )
+    thread.join(timeout=20)
+    assert results == [True]
+
+
 def test_a_file_the_configuration_does_not_read_is_refused(tmp_path):
     backend = _backend(tmp_path, "Host a\n")
     with pytest.raises(SshtuneError):
