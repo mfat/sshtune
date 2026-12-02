@@ -483,6 +483,27 @@ class ConfigStore:
     def revision(self) -> str:
         return _compute_revision(_resolve_config_files(self.root_path))
 
+    def watch_paths(self) -> List[Path]:
+        """What to watch for the configuration to change: every file it
+        reads (and the link that names it), and the folders an ``Include``
+        looks in, so a new file matching a wildcard is noticed. A folder
+        that does not exist yet is watched through the nearest one that
+        does. Sorted, without repeats."""
+        found = set()
+        try:
+            _resolve_config_files(self.root_path, watch_paths=found)
+        except (CoreError, OSError):
+            pass                    # unreadable now: the root at least
+        found.add(self.root_path)
+        found.add(self.root_path.parent)
+        paths = set()
+        for path in found:
+            path = Path(path)
+            while not path.exists() and path.parent != path:
+                path = path.parent  # created later: seen from where it will be
+            paths.add(path)
+        return sorted(paths)
+
     def _file_refs(self):
         return tuple(
             SshConfigFileRef(
@@ -492,6 +513,10 @@ class ConfigStore:
             )
             for index, item in enumerate(self.config_files())
         )
+
+    def file_refs(self):
+        """The configuration's files as the editor lists them, now."""
+        return self._file_refs()
 
     def get_text(self, file: str = "") -> SshConfigText:
         target = self.config_file(file)

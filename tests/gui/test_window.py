@@ -408,3 +408,52 @@ def test_no_backup_no_save(gtk_app, tmp_path, open_root, pump, wait, monkeypatch
     assert wait(lambda: window.file_banner.get_revealed())
     assert "backup" in window.file_banner.get_title()
     assert root.read_text() == "Host web\n    Port 22\n" and window.dirty
+
+
+# -- #17: the Include graph, watched as a whole ------------------------------------
+
+def test_a_new_file_matching_an_include_is_noticed(gtk_app, tmp_path, open_root, pump, wait):
+    folder = tmp_path / "config.d"
+    folder.mkdir()
+    (folder / "a.conf").write_text("Host a\n    Port 2201\n")
+    root = tmp_path / "config"
+    root.write_text(f"Include {folder}/*.conf\nHost web\n    Port 22\n")
+    window = open_root(root)
+    window.check_host("b")
+    assert wait(lambda: window._evaluation is not None and window._evaluation.evaluated)
+    assert len(window._files) == 2
+    (folder / "b.conf").write_text("Host b\n    Port 2299\n")
+    # The file list and the answer follow, the draft (none) reloaded.
+    assert wait(lambda: len(window._files) == 3, 6)
+    assert wait(lambda: window._evaluation is not None and window._evaluation.evaluated
+                and {v.key: v.value for v in window._evaluation.values}["port"] == "2299", 6)
+
+
+def test_a_new_matching_file_keeps_a_draft_and_updates_the_answer(gtk_app, tmp_path,
+                                                                  open_root, pump, wait):
+    folder = tmp_path / "config.d"
+    folder.mkdir()
+    root = tmp_path / "config"
+    root.write_text(f"Include {folder}/*.conf\nHost web\n    Port 22\n")
+    window = open_root(root)
+    _set_port(window, "2201")                     # a draft: not thrown away
+    window.check_host("b")
+    assert wait(lambda: window._evaluation is not None and window._evaluation.evaluated)
+    (folder / "b.conf").write_text("Host b\n    Port 2299\n")
+    assert wait(lambda: window.file_banner.get_revealed(), 6)
+    assert "2201" in window.editor.text and window.dirty
+    assert wait(lambda: len(window._files) == 2, 6)
+    assert wait(lambda: window._evaluation is not None and window._evaluation.evaluated
+                and {v.key: v.value for v in window._evaluation.values}["port"] == "2299", 6)
+
+
+def test_a_new_folder_an_include_names_is_watched(gtk_app, tmp_path, open_root, pump, wait):
+    """The Include names a folder that does not exist yet."""
+    folder = tmp_path / "later.d"
+    root = tmp_path / "config"
+    root.write_text(f"Include {folder}/*.conf\nHost web\n    Port 22\n")
+    window = open_root(root)
+    folder.mkdir()
+    pump(1.0)
+    (folder / "b.conf").write_text("Host b\n    Port 2299\n")
+    assert wait(lambda: len(window._files) == 2, 6)

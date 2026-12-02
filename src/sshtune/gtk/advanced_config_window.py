@@ -644,21 +644,24 @@ class AdvancedConfigBase:
     # -- files changed on disk ------------------------------------------------
 
     def _watch_files(self) -> None:
-        """Watch every file of the configuration: another editor (or a
-        dotfiles tool) may change one while it is open here."""
+        """Watch the configuration as a whole: every file it reads, and the
+        folders its Include lines look in (a new file matching a wildcard
+        is a change too, #17). Another editor or a dotfiles tool may change
+        any of it while it is open here. Rebuilt whenever the configuration
+        is read again: its Include lines may have changed."""
         for monitor in getattr(self, "_monitors", ()):
             monitor.cancel()
         self._monitors = []
         self._disk_source = getattr(self, "_disk_source", 0)
-        root = getattr(getattr(self._client, "store", None), "root_path", None)
-        paths = ([str(root)] if root is not None else []) + [
-            ref.file for ref in self._files[1:] if ref.file
-        ]
+        store = getattr(self._client, "store", None)
+        paths = store.watch_paths() if store is not None else []
         for path in paths:
             try:
-                monitor = Gio.File.new_for_path(path).monitor_file(
-                    Gio.FileMonitorFlags.WATCH_MOVES, None
-                )
+                where = Gio.File.new_for_path(str(path))
+                if path.is_dir():
+                    monitor = where.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
+                else:
+                    monitor = where.monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
             except GLib.Error:
                 continue
             monitor.connect("changed", self._on_disk_event)
@@ -679,6 +682,8 @@ class AdvancedConfigBase:
         loaded = self._revision
 
         def done(revision, error) -> None:
+            if error is None and loaded == self._revision and not self._saving:
+                self._watch_files()  # a folder created, an Include added
             if error is not None or revision == self._revision or loaded != self._revision:
                 return              # unreadable now, unchanged, or reloaded meanwhile
             if self._saving:
@@ -688,6 +693,11 @@ class AdvancedConfigBase:
                     _("The SSH configuration changed on disk since it was opened."),
                     _("Reload"), self._on_reload,
                 )
+                # The draft stays, but what it is read with changed: the
+                # files it reads, and every answer had.
+                self._refresh_files()
+                self._forget_answers()
+                self._schedule_evaluation(now=True)
                 return
             self._load()
             self._toasts.add_toast(Adw.Toast.new(_("Reloaded: the file changed on disk")))
@@ -965,6 +975,7 @@ class AdvancedConfigBase:
             return
         self._revision = result.revision
         self.editor.mark_saved(text)
+        self._watch_files()                  # its Include lines may have changed
         self._show_file_banner("")          # an earlier failure is history
         self._toasts.add_toast(Adw.Toast.new(_("SSH configuration saved")))
         self._update_chrome()
@@ -990,6 +1001,18 @@ class AdvancedConfigBase:
     # ------------------------------------------------------------------
     # the files of the configuration
     # ------------------------------------------------------------------
+
+    def _refresh_files(self) -> None:
+        """The configuration's files as they are now, the draft kept."""
+        store = getattr(self._client, "store", None)
+        if store is None:
+            return
+        try:
+            self._files = store.file_refs()
+        except Exception:               # unreadable now: the list stays
+            logger.debug("the file list could not be read again", exc_info=True)
+            return
+        self._sync_files()
 
     def _sync_files(self) -> None:
         """Show which file is on screen, in the sidebar and the Raw view."""

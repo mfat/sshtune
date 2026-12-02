@@ -82,3 +82,32 @@ def test_edit_through_a_link_edits_the_target(tmp_path):
     store.replace_text("Host b\n", loaded.revision)
     assert link.is_symlink()
     assert real.read_text() == "Host b\n"
+
+
+def test_what_is_watched_covers_the_include_graph(tmp_path):
+    """#17: the folders an Include looks in are watched (a new matching
+    file), a folder not there yet through the nearest one that is, and
+    every file read."""
+    folder = tmp_path / "config.d"
+    folder.mkdir()
+    (folder / "a.conf").write_text("Host a\n")
+    exact = tmp_path / "exact.conf"
+    exact.write_text("Host e\n")
+    root = tmp_path / "config"
+    root.write_text(
+        f"Include {folder}/*.conf\nInclude {tmp_path}/later.d/*.conf\nInclude {exact}\n"
+    )
+    paths = set(ConfigStore(root).watch_paths())
+    assert {root, folder, folder / "a.conf", exact, tmp_path} <= paths
+    assert not any("later.d" in str(p) for p in paths)      # watched through tmp_path
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symbolic links need privileges on Windows")
+def test_a_linked_root_is_watched_as_link_and_file(tmp_path):
+    real = tmp_path / "dotfiles" / "ssh_config"
+    real.parent.mkdir()
+    real.write_text("Host a\n")
+    link = tmp_path / "config"
+    link.symlink_to(real)
+    paths = set(ConfigStore(link).watch_paths())
+    assert {link, real} <= paths
