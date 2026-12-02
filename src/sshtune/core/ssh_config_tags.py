@@ -23,6 +23,11 @@ change the question:
   would escape the removal;
 * ``Port``, ``ProxyJump`` and ``HostKeyAlias`` when a ``Match exec``
   command uses a ``%`` token, which may expand them.
+
+OpenSSH lists an identity file, a certificate file or a forward only once,
+however many lines name it; their tagged lines no longer name the same
+thing, so of the tagged lines it used, one repeating an earlier one's
+value is dropped, as OpenSSH dropped it.
 """
 from __future__ import annotations
 
@@ -73,6 +78,10 @@ _CHOICES = {
 }
 _FIRST_CHOICE = 6000000
 _FIRST_MASK = 5000000
+#: Options OpenSSH lists a value of once, however many lines give it
+#: (readconf.c: add_identity_file, add_certificate_file, add_*_forward).
+_UNIQUE = frozenset({"identityfile", "certificatefile", "localforward", "remoteforward",
+                     "dynamicforward"})
 #: Options a ``Match exec`` command's ``%`` tokens may expand (%p, %j, %C, %k).
 _IN_EXEC_TOKENS = frozenset({"port", "proxyjump", "hostkeyalias"})
 _FIRST_PORT = 40000
@@ -94,6 +103,8 @@ class TaggedLine:
     file: str           # "" for the draft
     line: int
     block: str
+    #: The line's own arguments, as OpenSSH splits them.
+    args: Tuple[str, ...] = field(default=(), compare=False)
 
 
 def _args(value: str) -> Tuple[str, ...]:
@@ -200,7 +211,7 @@ class Tagger:
                 out.append(raw)
                 continue
             tag_id, value = made
-            self.by_tag[tag_id] = TaggedLine(key, file, number, block)
+            self.by_tag[tag_id] = TaggedLine(key, file, number, block, _args(match["value"]))
             out.append(
                 f"{match['indent']}{match['q']}{match['keyword']}{match['q']}"
                 f"{match['sep']}{value}{match['end'] or ''}"
@@ -216,6 +227,7 @@ class Tagger:
         word = re.compile(rf"sshtune-tag-{re.escape(self.token)}[-/](\d+)", re.IGNORECASE)
         env = re.compile(rf"SSHTUNE_TAG_{re.escape(self.token.upper())}" r"[_]([0-9]+)")
         found: Dict[str, List[TaggedLine]] = {}
+        seen: Dict[str, Set[Tuple[str, ...]]] = {}
         for key in self.tagged_keys:
             kind = _KINDS[key]
             for value in values.get(key, ()):
@@ -234,6 +246,11 @@ class Tagger:
                     ids = [int(n) for n in word.findall(value)]
                 for tag_id in ids:
                     tagged = self.by_tag.get(tag_id)
-                    if tagged is not None and tagged.key == key:
-                        found.setdefault(key, []).append(tagged)
+                    if tagged is None or tagged.key != key:
+                        continue
+                    if key in _UNIQUE:
+                        if tagged.args in seen.setdefault(key, set()):
+                            continue    # a repeat OpenSSH did not list
+                        seen[key].add(tagged.args)
+                    found.setdefault(key, []).append(tagged)
         return found

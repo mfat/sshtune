@@ -471,6 +471,25 @@ def test_openssh_names_the_lines_not_the_rules(tmp_path, monkeypatch):
     assert lines[8].state is SshConfigDraftLineState.SHADOWED and lines[8].decided_line == 4
 
 
+def test_a_repeated_identity_file_or_forward_is_used_once(tmp_path):
+    """OpenSSH lists a path or forward named on two lines once: the second
+    line is not used, though its tag differs from the first's."""
+    evaluation = _isolated(tmp_path, """\
+        Host *
+            IdentityFile /abc
+            IdentityFile "/abc"
+            IdentityFile /def
+            LocalForward 8080 h:22
+            LocalForward 8080 h:22
+        """)
+    lines = {line.line: line for line in evaluation.lines}
+    assert lines[2].state is SshConfigDraftLineState.ACCUMULATED
+    assert lines[3].state is SshConfigDraftLineState.SHADOWED
+    assert lines[4].state is SshConfigDraftLineState.ACCUMULATED
+    assert lines[5].state is not SshConfigDraftLineState.SHADOWED
+    assert lines[6].state is SshConfigDraftLineState.SHADOWED
+
+
 def test_a_quoted_sendenv_removal_is_a_removal():
     """SendEnv "-LANG" removes LANG as SendEnv -LANG does, so SendEnv lines
     keep their own values: a tag would turn the removal into an addition."""

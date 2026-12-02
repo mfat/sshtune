@@ -9,7 +9,10 @@ saved on disk, with nothing of sshtune's own reading in between.
   shadowed, or as in a block that does not apply, must not. A line is
   altered by giving it a marker value OpenSSH accepts where one is known
   (so a change cannot be missed for a value equal to the one behind it),
-  the other of yes/no, else by blanking it.
+  the other of yes/no, else by blanking it. A line named as shadowed of
+  an option OpenSSH lists each value of once (:data:`UNIQUE`) is blanked:
+  repeating an earlier line's value, it does nothing, though another value
+  there would be listed.
 * :func:`wrong_claims` keeps the checks that contradict their claim.
 
 Keywords are split with this module's own regular expression.
@@ -40,6 +43,9 @@ MARKERS = {
     "dynamicforward": "54323",
     "localcommand": "marker-command",
 }
+#: Options OpenSSH lists each value of once, however many lines give it.
+UNIQUE = frozenset({"identityfile", "certificatefile", "localforward", "remoteforward",
+                    "dynamicforward"})
 #: Spellings ssh -G prints under another keyword.
 ALIASES = {
     "challengeresponseauthentication": "kbdinteractiveauthentication",
@@ -80,10 +86,10 @@ def keyword_of(path, number):
     return match.group(2).lower() if match else None
 
 
-def altered(path, number, keyword, before, values=None):
+def altered(path, number, keyword, before, values=None, blank=False):
     """The file's bytes, and its bytes with line *number* altered; *values*:
     two values OpenSSH prints differently for the keyword, if known (the
-    line then gets the one it does not have)."""
+    line then gets the one it does not have); *blank*: blank it instead."""
     with open(path, "rb") as handle:
         original = handle.read()
     lines = _LINE_RE.findall(original.decode("utf-8"))
@@ -91,11 +97,11 @@ def altered(path, number, keyword, before, values=None):
     body = line.rstrip("\r\n")
     end = line[len(body):]
     indent = _KEYWORD_RE.match(line).group(1)
-    marker = MARKERS.get(ALIASES.get(keyword, keyword))
-    if marker is None and values:
+    marker = None if blank else MARKERS.get(ALIASES.get(keyword, keyword))
+    if marker is None and values and not blank:
         current = body[_KEYWORD_RE.match(line).end():].strip(" \t=").strip()
         marker = values[1] if current == values[0] else values[0]
-    if marker is None and before in (["yes"], ["no"]):
+    if marker is None and not blank and before in (["yes"], ["no"]):
         marker = "no" if before == ["yes"] else "yes"
     lines[number - 1] = f"{indent}{keyword} {marker}{end}" if marker else end
     return original, "".join(lines).encode("utf-8"), marker is not None
@@ -134,8 +140,10 @@ def check_claims(claims, launched_pairs, ask, printed_as=None, values=None):
             continue
         seen.add((path, number, printed, expect))
         before = values_of(launched_pairs, printed)
-        original, changed, marked = altered(path, number, keyword, before,
-                                            (values or {}).get(keyword))
+        original, changed, marked = altered(
+            path, number, keyword, before, (values or {}).get(keyword),
+            blank=claim == "shadowed" and ALIASES.get(keyword, keyword) in UNIQUE,
+        )
         try:
             handle = open(path, "r+b")
         except OSError:
