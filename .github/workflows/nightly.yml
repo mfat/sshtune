@@ -4,6 +4,8 @@ name: Nightly conformance
 # the corpus case "host-system-config"):
 #   * the corpus: drafts against a real save, and the lines named behind
 #     each value (tests/conformance/test_draft_parity.py, in bwrap);
+#   * every option this ssh knows, read from its own binary
+#     (tests/conformance/test_every_option.py);
 #   * a search of fresh generated configurations and edits
 #     (tests/conformance/test_generated_drafts.py).
 # The ordinary push runs check a fixed sample on Ubuntu 24.04 only. A
@@ -61,6 +63,9 @@ jobs:
         env:
           SSHTUNE_REQUIRE_SANDBOX: "1"
         run: python3 -m pytest -q -rs tests/conformance/test_draft_parity.py
+      - name: Every option this OpenSSH knows
+        if: success() || failure()
+        run: python3 -m pytest -q -rs tests/conformance/test_every_option.py
       - name: Generated configurations and edits
         if: success() || failure()
         env:

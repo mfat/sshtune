@@ -80,8 +80,10 @@ def keyword_of(path, number):
     return match.group(2).lower() if match else None
 
 
-def altered(path, number, keyword, before):
-    """The file's bytes, and its bytes with line *number* altered."""
+def altered(path, number, keyword, before, values=None):
+    """The file's bytes, and its bytes with line *number* altered; *values*:
+    two values OpenSSH prints differently for the keyword, if known (the
+    line then gets the one it does not have)."""
     with open(path, "rb") as handle:
         original = handle.read()
     lines = _LINE_RE.findall(original.decode("utf-8"))
@@ -90,6 +92,9 @@ def altered(path, number, keyword, before):
     end = line[len(body):]
     indent = _KEYWORD_RE.match(line).group(1)
     marker = MARKERS.get(ALIASES.get(keyword, keyword))
+    if marker is None and values:
+        current = body[_KEYWORD_RE.match(line).end():].strip(" \t=").strip()
+        marker = values[1] if current == values[0] else values[0]
     if marker is None and before in (["yes"], ["no"]):
         marker = "no" if before == ["yes"] else "yes"
     lines[number - 1] = f"{indent}{keyword} {marker}{end}" if marker else end
@@ -110,23 +115,27 @@ def claims_of(evaluation, target):
     return claims
 
 
-def check_claims(claims, launched_pairs, ask):
+def check_claims(claims, launched_pairs, ask, printed_as=None, values=None):
     """Alter each claimed line on disk and ask again (*ask*: a function
     running ``ssh -G`` for the query, returning a CompletedProcess). Every
-    file is restored, byte for byte, after its question."""
+    file is restored, byte for byte, after its question. *printed_as*:
+    keyword -> the key ssh -G prints it under, as OpenSSH answered it
+    (test_every_option.py), beside :data:`ALIASES`; *values*: keyword ->
+    two values it prints differently, used where there is no marker."""
     checks = []
     seen = set()
     for path, number, claim, key in claims:
         keyword = keyword_of(path, number)
         if keyword is None or keyword in ("include", "host", "match"):
             continue
-        printed = key or ALIASES.get(keyword, keyword)
+        printed = key or (printed_as or {}).get(keyword) or ALIASES.get(keyword, keyword)
         expect = "changes" if claim in ("source", "moves") else "same"
         if (path, number, printed, expect) in seen:
             continue
         seen.add((path, number, printed, expect))
         before = values_of(launched_pairs, printed)
-        original, changed, marked = altered(path, number, keyword, before)
+        original, changed, marked = altered(path, number, keyword, before,
+                                            (values or {}).get(keyword))
         try:
             handle = open(path, "r+b")
         except OSError:
