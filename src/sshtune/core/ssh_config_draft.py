@@ -574,8 +574,6 @@ def evaluate_draft(
             **base,
         )
     commands = snapshot.commands()
-    _learn_aliases([snapshot.root_text, snapshot.target_text, snapshot.system_text,
-                    *snapshot.files.values()], run)
     allowed = set(trusted) | set(request.allowed_exec)
     pending = tuple(command for command in commands if command not in allowed)
     if pending:
@@ -584,6 +582,10 @@ def evaluate_draft(
         )
     if commands and not execute:
         return SshConfigDraftEvaluation(blocked_exec=commands, **base)
+    # After the questions of consent, which need no ssh: a configuration
+    # waiting for one says so at once, however slow ssh is.
+    _learn_aliases([snapshot.root_text, snapshot.target_text, snapshot.system_text,
+                    *snapshot.files.values()], run)
 
     # A file still open on Windows (a Match exec command that outlived ssh)
     # must not turn a finished evaluation into an error.
