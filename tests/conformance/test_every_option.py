@@ -19,7 +19,9 @@ Then every option goes through:
 * **every place**: a global line, a ``Match`` block, an included file;
 * **its other spellings**: each old name against the current one;
 * **the editor**: changing the value rewrites that one line, and undo
-  gives back the text.
+  gives back the text;
+* **ignored**: a line OpenSSH says (with -v) it ignores is shown ignored,
+  and no other.
 
 and for each, as in the corpus (``test_draft_parity.py``): the draft's
 values are ``ssh -G``'s for the saved text, and every line the evaluation
@@ -244,6 +246,28 @@ def test_option_in_two_blocks(name, tmp_path):
     text = f"Host {own}\n    {name} {a}\n\nHost *\n    {name} {b}\n"
     for host in _hosts(name):
         _check(text, tmp_path, host, f"{name} in two blocks")
+
+
+@pytest.mark.parametrize("name", _options())
+def test_an_option_openssh_ignores_is_shown_ignored(name, tmp_path):
+    """Where OpenSSH says (with -v) that it ignores a line, so does sshtune;
+    where it says nothing, sshtune does not claim it either."""
+    info = _discovered()[name]
+    value = (info["values"] + ["yes"])[0]
+    text = f"Host web1\n    {name} {value}\n"
+    root = tmp_path / "config"
+    root.write_text(text)
+    root.chmod(0o600)
+    said = subprocess.run([SSH, "-v", "-F", str(root), "-G", "web1"], capture_output=True,
+                          text=True, stdin=subprocess.DEVNULL, timeout=30).stderr
+    openssh_ignores = re.search(r'line 2: (Deprecated|Unsupported) option "', said) is not None
+    root.write_text("")
+    evaluation = evaluate_draft(EvaluateSshConfigDraftRequest(text=text, host="web1"),
+                                DraftContext(str(root)), execute=True)
+    if not evaluation.evaluated:
+        pytest.skip(f"OpenSSH refuses {name} {value}: {evaluation.errors}")
+    state = {line.line: line.state.value for line in evaluation.lines}.get(2)
+    assert (state == "ignored") == openssh_ignores, (name, state, said[-300:])
 
 
 @pytest.mark.parametrize("name", _options())

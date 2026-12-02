@@ -201,4 +201,9 @@ class ConfigAnswer:
                     value, place, command_line=by_command_line) if value else "",
                 target,
             )
+        if state is State.IGNORED:
+            return LineVerdict(
+                NO_EFFECT, _("No effect"), messages.STATE_STYLES[State.IGNORED],
+                messages.state_tooltip(item),
+            )
         return LineVerdict(USED)

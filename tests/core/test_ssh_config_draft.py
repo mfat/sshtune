@@ -519,6 +519,26 @@ def test_a_tag_openssh_refuses_falls_back_to_the_rules(tmp_path, monkeypatch):
     assert {s.key: s.line for s in evaluation.sources}["port"] == 2
 
 
+def test_an_option_openssh_ignores_is_shown_ignored(tmp_path):
+    """OpenSSH says, with -v, which lines it ignores (a retired option): such
+    a line is Ignored, not Applied, and supplies nothing."""
+    evaluation = _isolated(tmp_path, """\
+        Host web1
+            UseRoaming no
+            Port 2201
+        """)
+    assert evaluation.evaluated, evaluation.errors
+    lines = {line.line: line.state for line in evaluation.lines}
+    assert lines[2] is SshConfigDraftLineState.IGNORED
+    assert lines[3] is SshConfigDraftLineState.APPLIED
+    assert 2 not in [s.line for s in evaluation.sources if not s.file]
+
+
+def test_a_failure_s_message_leaves_out_the_debug_lines(tmp_path):
+    evaluation = _isolated(tmp_path, "Host web1\n    Port nope\n")
+    assert [e.diagnostic for e in evaluation.errors] == ["Bad port 'nope'."]
+
+
 def test_line_states_and_what_decided_a_shadowed_line(tmp_path):
     evaluation = _isolated(tmp_path, """\
         Compression yes

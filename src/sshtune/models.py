@@ -28,6 +28,9 @@ class SshConfigDraftLineState(str, Enum):
     INACTIVE = "inactive"
     #: An ``Include`` line that was read.
     INCLUDE = "include"
+    #: OpenSSH reads the option and does nothing with it: it says so itself
+    #: ("Deprecated option", "Unsupported option"), naming the line.
+    IGNORED = "ignored"
 
 
 def _draft_text(value: Any, name: str, *, empty: bool = True) -> None:

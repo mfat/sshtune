@@ -22,6 +22,7 @@ _STATE_LABELS = {
     State.SHADOWED: N_("Shadowed"),
     State.ACCUMULATED: N_("Accumulated"),
     State.INACTIVE: N_("Inactive"),
+    State.IGNORED: N_("Ignored"),
 }
 # An OpenSSH keyword: shown as it is.
 _INCLUDE_LABEL = "Include"
@@ -32,6 +33,7 @@ STATE_STYLES = {
     State.ACCUMULATED: "accent",
     State.INACTIVE: "muted",
     State.INCLUDE: "accent",
+    State.IGNORED: "error",             # does not take effect, as Shadowed
 }
 
 
@@ -84,6 +86,9 @@ def state_tooltip(item: SshConfigDraftLine) -> str:
         return _("OpenSSH collects every value of this option.")
     if state is State.INACTIVE:
         return _("This block does not apply to the target.")
+    if state is State.IGNORED:
+        return _("No effect: this version of OpenSSH no longer supports this option "
+                 "and ignores it.")
     return _("OpenSSH reads the files this line names at this place.")
 
 

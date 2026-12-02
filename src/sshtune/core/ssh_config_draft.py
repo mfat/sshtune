@@ -341,11 +341,18 @@ def _query(
     *,
     user: Optional[str] = None,
     port: Optional[int] = None,
+    notes: Optional[List[str]] = None,
 ) -> Tuple[Dict[str, List[str]], List[Tuple[str, str]], str]:
-    """``ssh -G``: ``(values by keyword, ordered pairs, stderr on failure)``."""
+    """``ssh -G``: ``(values by keyword, ordered pairs, stderr on failure)``.
+
+    *notes*: ask with ``-v`` and collect what OpenSSH says about the
+    configuration on the way (``... line 3: Deprecated option "useroaming"``);
+    its debug lines are left out of a failure's stderr."""
     run = run or _Run()
     run.check()
     command = ["ssh", "-F", config_file]
+    if notes is not None:
+        command.append("-v")
     if user:
         command.extend(["-l", user])
     if port is not None:
@@ -379,6 +386,10 @@ def _query(
             if time.monotonic() >= run.deadline:
                 _stop(process)
                 return {}, [], "ssh -G timed out"
+    if notes is not None:
+        notes.extend(stderr.splitlines())
+        stderr = "\n".join(line for line in stderr.splitlines()
+                           if not line.startswith("debug"))
     if process.returncode != 0:
         return {}, [], stderr.strip() or f"ssh -G exited {process.returncode}"
     values: Dict[str, List[str]] = {}
@@ -437,10 +448,13 @@ def _learn_aliases(texts: Sequence[str], run: "_Run") -> None:
         for keyword, value in asked.items():
             path = os.path.join(directory, "probe")
             _write_private(path, f"{keyword} {value}\n")
-            values, _pairs, failed = _query(path, _ALIAS_HOST, run)
+            notes: List[str] = []
+            values, _pairs, failed = _query(path, _ALIAS_HOST, run, notes=notes)
             if not failed:
                 learn(keyword, {key for key in set(values) | set(baseline)
-                                if values.get(key) != baseline.get(key)})
+                                if values.get(key) != baseline.get(key)
+                                and key != "loglevel"},          # -v sets it
+                      ignored=any(_IGNORED_RE.search(note) for note in notes))
 
 
 def _builtin_defaults(host: str, run: "_Run") -> Dict[str, List[str]]:
@@ -716,6 +730,14 @@ def evaluate_draft(
                 request.text, host, matched if read else None,
                 _effective_map(values), draft_file, target_copy, context_files, applied,
             )
+        ignored = _ignored_lines(request.text)
+        if ignored:
+            lines = tuple(
+                SshConfigDraftLine(line.line, SshConfigDraftLineState.IGNORED)
+                if line.line in ignored else line
+                for line in lines
+            )
+            sources = tuple(s for s in sources if s.file or s.line not in ignored)
         if tagger is not None and probe_answer:
             given = {k for k, v in (("user", request.user), ("port", request.port)) if v is not None}
             lines, sources = _with_tag_evidence(
@@ -770,6 +792,21 @@ def _command_line_wins(
         for item in lines
     )
     return changed, tuple(source for source in sources if source.key not in wanted)
+
+
+_IGNORED_RE = re.compile(r'line 1: (?:Deprecated|Unsupported) option "')
+
+
+def _ignored_lines(draft_text: str) -> Set[int]:
+    """The draft's option lines of a keyword the installed ssh said it
+    ignores (asked in :func:`_learn_aliases`), by line number."""
+    from .keywords import ignored_by_openssh
+
+    return {
+        item.line
+        for block in scan_blocks(draft_text) for item in block.lines
+        if item.keyword.isalnum() and ignored_by_openssh(item.keyword)
+    }
 
 
 def _with_tag_evidence(

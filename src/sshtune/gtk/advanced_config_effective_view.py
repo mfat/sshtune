@@ -555,7 +555,7 @@ class EffectiveView(Gtk.Box):
             parts = [
                 f"{messages.state_label(state)}: {counts[state]}"
                 for state in (State.APPLIED, State.ACCUMULATED, State.INCLUDE,
-                              State.SHADOWED)
+                              State.SHADOWED, State.IGNORED)
                 if counts.get(state)
             ]
             if applies is False:

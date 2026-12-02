@@ -44,9 +44,24 @@ def learned(keyword: str) -> bool:
     return str(keyword).strip().lower() in _LEARNED
 
 
-def learn(keyword: str, keys) -> None:
+#: Keywords the installed ssh says it ignores (retired options).
+_IGNORED: set = set()
+
+
+def learn(keyword: str, keys, ignored: bool = False) -> None:
     """Take the ``ssh -G`` keys a line of *keyword* changed: one key is the
-    option the keyword is read as (an old spelling: that option)."""
+    option the keyword is read as (an old spelling: that option). *ignored*:
+    ssh said it ignores the keyword ("Deprecated option", "Unsupported
+    option")."""
     keys = set(keys)
+    lowered = str(keyword).strip().lower()
     if len(keys) == 1:
-        _LEARNED[str(keyword).strip().lower()] = next(iter(keys))
+        _LEARNED[lowered] = next(iter(keys))
+    elif ignored:
+        _LEARNED[lowered] = lowered
+        _IGNORED.add(lowered)
+
+
+def ignored_by_openssh(keyword: str) -> bool:
+    """Whether the installed ssh said it ignores *keyword* (:func:`learn`)."""
+    return str(keyword).strip().lower() in _IGNORED
