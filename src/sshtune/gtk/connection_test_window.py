@@ -212,7 +212,13 @@ class ConnectionTestWindow(Adw.Window):
             ready, launch = result
             if not ready.ready:
                 self.again.set_sensitive(True)
-                if ready.pending:
+                if ready.incomplete:
+                    # Allowing what was seen would not help: a hop not
+                    # inspected may run anything.
+                    self._pending = ()
+                    self.banner.set_title(messages.incomplete_text(ready.incomplete))
+                    self.banner.set_button_label(None)
+                elif ready.pending:
                     self._pending = ready.pending
                     self.banner.set_title(messages.pending_commands_text(ready.pending))
                     self.banner.set_button_label(_("Allow"))

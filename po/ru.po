@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sshtune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 00:47+0330\n"
+"POT-Creation-Date: 2026-12-02 13:05+0330\n"
 "PO-Revision-Date: 2026-09-05 11:35+0330\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -576,7 +576,7 @@ msgstr[2] ""
 
 #: src/sshtune/gtk/advanced_config_messages.py:255
 #: src/sshtune/gtk/connection_test_window.py:163
-#: src/sshtune/gtk/connection_test_window.py:218
+#: src/sshtune/gtk/connection_test_window.py:224
 msgid "Allow"
 msgstr "Разрешить"
 
@@ -789,7 +789,7 @@ msgid "No problems found"
 msgstr "Проблем не найдено"
 
 #: src/sshtune/gtk/advanced_config_raw_view.py:71
-#: src/sshtune/gtk/advanced_config_window.py:1086
+#: src/sshtune/gtk/advanced_config_window.py:1093
 msgid "Discard"
 msgstr "Отбросить"
 
@@ -972,13 +972,13 @@ msgid "Remove"
 msgstr "Удалить"
 
 #: src/sshtune/gtk/advanced_config_structured_view.py:1134
-#: src/sshtune/gtk/advanced_config_window.py:828
-#: src/sshtune/gtk/advanced_config_window.py:1085
+#: src/sshtune/gtk/advanced_config_window.py:835
+#: src/sshtune/gtk/advanced_config_window.py:1092
 msgid "Cancel"
 msgstr "Отмена"
 
 #: src/sshtune/gtk/advanced_config_structured_view.py:1137
-#: src/sshtune/gtk/advanced_config_window.py:384
+#: src/sshtune/gtk/advanced_config_window.py:391
 msgid "Save"
 msgstr "Сохранить"
 
@@ -990,310 +990,310 @@ msgstr "Изменить заметку"
 msgid "Add Note"
 msgstr "Добавить заметку"
 
-#: src/sshtune/gtk/advanced_config_window.py:350
+#: src/sshtune/gtk/advanced_config_window.py:357
 msgid "Directives"
 msgstr "Директивы"
 
-#: src/sshtune/gtk/advanced_config_window.py:351
+#: src/sshtune/gtk/advanced_config_window.py:358
 msgid "Effective"
 msgstr "Действующая"
 
-#: src/sshtune/gtk/advanced_config_window.py:352
+#: src/sshtune/gtk/advanced_config_window.py:359
 msgid "Raw"
 msgstr "Необработанные данные"
 
-#: src/sshtune/gtk/advanced_config_window.py:364
+#: src/sshtune/gtk/advanced_config_window.py:371
 msgid "Toggle Sidebar"
 msgstr "Показать/скрыть боковую панель"
 
-#: src/sshtune/gtk/advanced_config_window.py:372
+#: src/sshtune/gtk/advanced_config_window.py:379
 msgid "Undo"
 msgstr "Отменить"
 
-#: src/sshtune/gtk/advanced_config_window.py:376
+#: src/sshtune/gtk/advanced_config_window.py:383
 msgid "Redo"
 msgstr "Повторить"
 
-#: src/sshtune/gtk/advanced_config_window.py:389
+#: src/sshtune/gtk/advanced_config_window.py:396
 msgid "Reload from Disk"
 msgstr "Перезагрузить с диска"
 
-#: src/sshtune/gtk/advanced_config_window.py:602
+#: src/sshtune/gtk/advanced_config_window.py:609
 msgid "The SSH configuration could not be read."
 msgstr "Не удалось прочитать конфигурацию SSH."
 
-#: src/sshtune/gtk/advanced_config_window.py:622
-#: src/sshtune/gtk/advanced_config_window.py:878
+#: src/sshtune/gtk/advanced_config_window.py:629
+#: src/sshtune/gtk/advanced_config_window.py:885
 msgid "This SSH configuration is read-only: changes cannot be saved."
 msgstr "Эта конфигурация SSH доступна только для чтения: изменения нельзя сохранить."
 
-#: src/sshtune/gtk/advanced_config_window.py:674
-#: src/sshtune/gtk/advanced_config_window.py:870
+#: src/sshtune/gtk/advanced_config_window.py:681
+#: src/sshtune/gtk/advanced_config_window.py:877
 msgid "The SSH configuration changed on disk since it was opened."
 msgstr "Конфигурация SSH изменилась на диске с момента открытия."
 
 #. Through the menu's Reload: it asks before dropping the
 #. draft this save was meant to keep.
-#: src/sshtune/gtk/advanced_config_window.py:675
-#: src/sshtune/gtk/advanced_config_window.py:873
+#: src/sshtune/gtk/advanced_config_window.py:682
+#: src/sshtune/gtk/advanced_config_window.py:880
 msgid "Reload"
 msgstr "Перезагрузить"
 
-#: src/sshtune/gtk/advanced_config_window.py:679
+#: src/sshtune/gtk/advanced_config_window.py:686
 msgid "Reloaded: the file changed on disk"
 msgstr "Перезагружено: файл изменился на диске"
 
-#: src/sshtune/gtk/advanced_config_window.py:755
+#: src/sshtune/gtk/advanced_config_window.py:762
 msgid "Not saved: OpenSSH could not be asked to check the configuration."
 msgstr "Не сохранено: не удалось попросить OpenSSH проверить конфигурацию."
 
-#: src/sshtune/gtk/advanced_config_window.py:763
+#: src/sshtune/gtk/advanced_config_window.py:770
 msgid "Not Saved: OpenSSH Rejects This Configuration"
 msgstr "Не сохранено: OpenSSH отклоняет эту конфигурацию"
 
-#: src/sshtune/gtk/advanced_config_window.py:765
+#: src/sshtune/gtk/advanced_config_window.py:772
 msgid "OpenSSH refuses the whole configuration over one such line, so no SSH connection would start. Correct it, then save."
 msgstr "OpenSSH отвергает всю конфигурацию из-за одной такой строки, и ни одно SSH-подключение не запустится. Исправьте её, затем сохраните."
 
-#: src/sshtune/gtk/advanced_config_window.py:769
+#: src/sshtune/gtk/advanced_config_window.py:776
 msgid "Close"
 msgstr "Закрыть"
 
-#: src/sshtune/gtk/advanced_config_window.py:771
+#: src/sshtune/gtk/advanced_config_window.py:778
 msgid "Show Line"
 msgstr "Показать строку"
 
-#: src/sshtune/gtk/advanced_config_window.py:824
+#: src/sshtune/gtk/advanced_config_window.py:831
 msgid "Save With Problems?"
 msgstr "Сохранить с проблемами?"
 
-#: src/sshtune/gtk/advanced_config_window.py:825
+#: src/sshtune/gtk/advanced_config_window.py:832
 msgid "OpenSSH accepts this configuration, but will not use these files:"
 msgstr "OpenSSH принимает эту конфигурацию, но не будет использовать эти файлы:"
 
-#: src/sshtune/gtk/advanced_config_window.py:829
+#: src/sshtune/gtk/advanced_config_window.py:836
 msgid "Save Anyway"
 msgstr "Всё равно сохранить"
 
-#: src/sshtune/gtk/advanced_config_window.py:883
+#: src/sshtune/gtk/advanced_config_window.py:890
 msgid "The SSH configuration could not be saved."
 msgstr "Не удалось сохранить конфигурацию SSH."
 
-#: src/sshtune/gtk/advanced_config_window.py:883
+#: src/sshtune/gtk/advanced_config_window.py:890
 msgid "Dismiss"
 msgstr "Закрыть"
 
 #. an earlier failure is history
-#: src/sshtune/gtk/advanced_config_window.py:890
+#: src/sshtune/gtk/advanced_config_window.py:897
 msgid "SSH configuration saved"
 msgstr "Конфигурация SSH сохранена"
 
-#: src/sshtune/gtk/advanced_config_window.py:1045
+#: src/sshtune/gtk/advanced_config_window.py:1052
 #, python-brace-format
 msgid "No Host block names “{host}” in this file."
 msgstr "Ни один блок Host в этом файле не называет «{host}»."
 
-#: src/sshtune/gtk/advanced_config_window.py:1082
+#: src/sshtune/gtk/advanced_config_window.py:1089
 msgid "Discard unsaved changes?"
 msgstr "Отменить несохранённые изменения?"
 
-#: src/sshtune/gtk/advanced_config_window.py:1083
+#: src/sshtune/gtk/advanced_config_window.py:1090
 msgid "The changes made here have not been saved to the SSH configuration."
 msgstr "Сделанные здесь изменения не сохранены в конфигурации SSH."
 
-#: src/sshtune/gtk/advanced_config_window.py:1214
+#: src/sshtune/gtk/advanced_config_window.py:1221
 msgid "Global options must stay above every Host and Match block: OpenSSH reads an option below a Host line as that host's."
 msgstr "Глобальные параметры должны оставаться выше всех блоков Host и Match: параметр под строкой Host OpenSSH читает как параметр этого хоста."
 
-#: src/sshtune/gtk/advanced_config_window.py:1219
+#: src/sshtune/gtk/advanced_config_window.py:1226
 msgid "These host patterns contain quotes or commas, which a Match line reads differently. Change the line in the Raw view."
 msgstr "Эти шаблоны узлов содержат кавычки или запятые, которые строка Match читает иначе. Измените строку в представлении «Необработанные данные»."
 
-#: src/sshtune/gtk/advanced_config_window.py:1224
+#: src/sshtune/gtk/advanced_config_window.py:1231
 msgid "Match host checks the name after HostName has replaced it, which a Host block cannot do. Use Match originalhost to check the name as typed."
 msgstr "Match host проверяет имя после того, как HostName заменил его, а блок Host так не умеет. Используйте Match originalhost, чтобы проверять имя в том виде, в каком оно введено."
 
-#: src/sshtune/gtk/advanced_config_window.py:1230
+#: src/sshtune/gtk/advanced_config_window.py:1237
 msgid "This Match block checks more than the host name, so it cannot become a Host block without applying to different connections."
 msgstr "Этот блок Match проверяет не только имя узла, поэтому его нельзя превратить в блок Host, не изменив набор подключений, к которым он применяется."
 
-#: src/sshtune/gtk/advanced_config_window.py:1235
+#: src/sshtune/gtk/advanced_config_window.py:1242
 msgid "These host names contain capital letters. A Host line matches them exactly, but a Match line ignores case, so the block would apply to different connections. Change the line in the Raw view."
 msgstr "Эти имена хостов содержат заглавные буквы. Строка Host сравнивает их точно, а строка Match не учитывает регистр, поэтому блок применялся бы к другим подключениям. Измените строку в представлении «Необработанные данные»."
 
-#: src/sshtune/gtk/advanced_config_window.py:1350
+#: src/sshtune/gtk/advanced_config_window.py:1357
 msgid "Choose a Key File"
 msgstr "Выбор файла ключа"
 
-#: src/sshtune/gtk/advanced_config_window.py:1381
+#: src/sshtune/gtk/advanced_config_window.py:1388
 #, python-brace-format
 msgid "Only you can read {path} now."
 msgstr "Теперь только вы можете читать {path}."
 
-#: src/sshtune/gtk/advanced_config_window.py:1383
+#: src/sshtune/gtk/advanced_config_window.py:1390
 #, python-brace-format
 msgid "The permissions of {path} could not be changed."
 msgstr "Не удалось изменить права доступа к {path}."
 
-#: src/sshtune/gtk/advanced_config_window.py:1659
+#: src/sshtune/gtk/advanced_config_window.py:1666
 msgid "Back"
 msgstr "Назад"
 
-#: src/sshtune/gtk/advanced_config_window.py:1836
+#: src/sshtune/gtk/advanced_config_window.py:1843
 msgid "OpenSSH could not be asked about this configuration."
 msgstr "Не удалось запросить OpenSSH об этой конфигурации."
 
-#: src/sshtune/gtk/advanced_config_window.py:2145
-#: src/sshtune/gtk/advanced_config_window.py:2158
+#: src/sshtune/gtk/advanced_config_window.py:2152
+#: src/sshtune/gtk/advanced_config_window.py:2165
 msgid "Advanced Configuration"
 msgstr "Расширенная конфигурация"
 
-#: src/sshtune/gtk/connection_test_messages.py:15
+#: src/sshtune/gtk/connection_test_messages.py:16
 msgid "Find host"
 msgstr "Поиск хоста"
 
-#: src/sshtune/gtk/connection_test_messages.py:16
+#: src/sshtune/gtk/connection_test_messages.py:17
 msgid "Connect"
 msgstr "Подключиться"
 
-#: src/sshtune/gtk/connection_test_messages.py:17
+#: src/sshtune/gtk/connection_test_messages.py:18
 msgid "Host key"
 msgstr "Ключ хоста"
 
-#: src/sshtune/gtk/connection_test_messages.py:18
+#: src/sshtune/gtk/connection_test_messages.py:19
 msgid "Log in"
 msgstr "Вход"
 
-#: src/sshtune/gtk/connection_test_messages.py:29
+#: src/sshtune/gtk/connection_test_messages.py:30
 #, python-brace-format
 msgid "Jump host {where}"
 msgstr "Промежуточный хост {where}"
 
-#: src/sshtune/gtk/connection_test_messages.py:30
+#: src/sshtune/gtk/connection_test_messages.py:31
 #, python-brace-format
 msgid "Destination {where}"
 msgstr "Цель {where}"
 
-#: src/sshtune/gtk/connection_test_messages.py:37
+#: src/sshtune/gtk/connection_test_messages.py:38
 msgid "Not reached"
 msgstr "Не достигнуто"
 
-#: src/sshtune/gtk/connection_test_messages.py:42
-#: src/sshtune/gtk/connection_test_messages.py:50
-#: src/sshtune/gtk/connection_test_messages.py:57
+#: src/sshtune/gtk/connection_test_messages.py:43
+#: src/sshtune/gtk/connection_test_messages.py:51
+#: src/sshtune/gtk/connection_test_messages.py:58
 msgid "Failed"
 msgstr "Ошибка"
 
-#: src/sshtune/gtk/connection_test_messages.py:43
+#: src/sshtune/gtk/connection_test_messages.py:44
 msgid "Through a proxy"
 msgstr "Через прокси"
 
-#: src/sshtune/gtk/connection_test_messages.py:44
+#: src/sshtune/gtk/connection_test_messages.py:45
 msgid "Connected"
 msgstr "Подключено"
 
-#: src/sshtune/gtk/connection_test_messages.py:48
+#: src/sshtune/gtk/connection_test_messages.py:49
 #, python-brace-format
 msgid "Known: {file}, line {line}"
 msgstr "Известен: {file}, строка {line}"
 
-#: src/sshtune/gtk/connection_test_messages.py:54
+#: src/sshtune/gtk/connection_test_messages.py:55
 #, python-brace-format
 msgid "With key {key}"
 msgstr "С ключом {key}"
 
-#: src/sshtune/gtk/connection_test_messages.py:55
+#: src/sshtune/gtk/connection_test_messages.py:56
 #, python-brace-format
 msgid "With {method}"
 msgstr "С помощью {method}"
 
-#: src/sshtune/gtk/connection_test_messages.py:57
+#: src/sshtune/gtk/connection_test_messages.py:58
 #, python-brace-format
 msgid "Methods left: {methods}"
 msgstr "Оставшиеся методы: {methods}"
 
-#: src/sshtune/gtk/connection_test_messages.py:64
+#: src/sshtune/gtk/connection_test_messages.py:65
 msgid "No answer within 30 seconds."
 msgstr "Нет ответа в течение 30 секунд."
 
-#: src/sshtune/gtk/connection_test_messages.py:68
+#: src/sshtune/gtk/connection_test_messages.py:69
 msgid "Open the Test Terminal to type it."
 msgstr "Откройте тестовый терминал, чтобы ввести его."
 
-#: src/sshtune/gtk/connection_test_messages.py:70
+#: src/sshtune/gtk/connection_test_messages.py:71
 msgid "Connecting…"
 msgstr "Подключение…"
 
-#: src/sshtune/gtk/connection_test_messages.py:72
+#: src/sshtune/gtk/connection_test_messages.py:73
 msgid "Connected and logged in."
 msgstr "Подключение установлено, вход выполнен."
 
-#: src/sshtune/gtk/connection_test_messages.py:74
+#: src/sshtune/gtk/connection_test_messages.py:75
 #, python-brace-format
 msgid "The host name {host} could not be found."
 msgstr "Имя хоста {host} не найдено."
 
-#: src/sshtune/gtk/connection_test_messages.py:76
+#: src/sshtune/gtk/connection_test_messages.py:77
 #, python-brace-format
 msgid "{where} refused the connection."
 msgstr "{where} отклонил подключение."
 
-#: src/sshtune/gtk/connection_test_messages.py:78
+#: src/sshtune/gtk/connection_test_messages.py:79
 #, python-brace-format
 msgid "{where} did not answer."
 msgstr "{where} не ответил."
 
-#: src/sshtune/gtk/connection_test_messages.py:81
+#: src/sshtune/gtk/connection_test_messages.py:82
 #, python-brace-format
 msgid "Could not connect to {where}: {reason}"
 msgstr "Не удалось подключиться к {where}: {reason}"
 
-#: src/sshtune/gtk/connection_test_messages.py:84
+#: src/sshtune/gtk/connection_test_messages.py:85
 msgid "The server's host key is not known yet, and ssh asks before trusting a new one. Open the Test Terminal to see its fingerprint."
 msgstr "Ключ хоста сервера ещё не известен, и ssh спрашивает, прежде чем доверять новому. Откройте тестовый терминал, чтобы увидеть его отпечаток."
 
-#: src/sshtune/gtk/connection_test_messages.py:86
+#: src/sshtune/gtk/connection_test_messages.py:87
 msgid "The server's host key is not known, and ssh did not accept it."
 msgstr "Ключ хоста сервера не известен, и ssh его не принял."
 
-#: src/sshtune/gtk/connection_test_messages.py:90
+#: src/sshtune/gtk/connection_test_messages.py:91
 #, python-brace-format
 msgid "The server's host key has changed since it was saved ({file}, line {line}). ssh refuses to connect."
 msgstr "Ключ хоста сервера изменился с момента сохранения ({file}, строка {line}). ssh отказывается подключаться."
 
-#: src/sshtune/gtk/connection_test_messages.py:93
+#: src/sshtune/gtk/connection_test_messages.py:94
 msgid "The server's host key has changed. ssh refuses to connect."
 msgstr "Ключ хоста сервера изменился. ssh отказывается подключаться."
 
-#: src/sshtune/gtk/connection_test_messages.py:97
+#: src/sshtune/gtk/connection_test_messages.py:98
 #, python-brace-format
 msgid "The server accepts the key {key}, but it needs its passphrase."
 msgstr "Сервер принимает ключ {key}, но для него нужна парольная фраза."
 
-#: src/sshtune/gtk/connection_test_messages.py:102
+#: src/sshtune/gtk/connection_test_messages.py:103
 #, python-brace-format
 msgid "ssh ignored the key {key}: other users can read it. Make the file readable only by you."
 msgstr "ssh пропустил ключ {key}: его могут читать другие пользователи. Сделайте файл доступным для чтения только вам."
 
-#: src/sshtune/gtk/connection_test_messages.py:106
+#: src/sshtune/gtk/connection_test_messages.py:107
 msgid "Logging in needs a password or a one-time code."
 msgstr "Для входа нужен пароль или одноразовый код."
 
-#: src/sshtune/gtk/connection_test_messages.py:109
+#: src/sshtune/gtk/connection_test_messages.py:110
 #, python-brace-format
 msgid "The server refused every way of logging in that was tried ({methods})."
 msgstr "Сервер отклонил все опробованные способы входа ({methods})."
 
-#: src/sshtune/gtk/connection_test_messages.py:112
+#: src/sshtune/gtk/connection_test_messages.py:113
 #, python-brace-format
 msgid "ssh stopped (exit status {status}). See the log."
 msgstr "ssh завершился (код выхода {status}). См. журнал."
 
-#: src/sshtune/gtk/connection_test_messages.py:114
+#: src/sshtune/gtk/connection_test_messages.py:115
 msgid "ssh stopped. See the log."
 msgstr "ssh завершился. См. журнал."
 
-#: src/sshtune/gtk/connection_test_messages.py:119
+#: src/sshtune/gtk/connection_test_messages.py:120
 #, python-brace-format
 msgid ""
 "This connection runs commands on this computer (ProxyCommand, KnownHostsCommand, LocalCommand or Match exec). Nothing runs until you allow them:\n"
@@ -1302,15 +1302,28 @@ msgstr ""
 "Это подключение выполняет команды на этом компьютере (ProxyCommand, KnownHostsCommand, LocalCommand или Match exec). Ничего не выполняется, пока вы их не разрешите:\n"
 "{commands}"
 
-#: src/sshtune/gtk/connection_test_messages.py:125
+#: src/sshtune/gtk/connection_test_messages.py:128
+msgid "The jump hosts (ProxyJump) lead back to a host already on the way, so ssh would never connect. Nothing was run."
+msgstr "Промежуточные узлы (ProxyJump) ведут обратно к узлу, который уже есть на пути, поэтому ssh никогда не подключится. Ничего не запущено."
+
+#: src/sshtune/gtk/connection_test_messages.py:131
+#, python-brace-format
+msgid "The connection goes through more than {count} jump hosts (ProxyJump), too many to check what they would run. Nothing was run."
+msgstr "Подключение проходит через более чем {count} промежуточных узлов (ProxyJump) — слишком много, чтобы проверить, что они запустят. Ничего не запущено."
+
+#: src/sshtune/gtk/connection_test_messages.py:134
+msgid "Not everything this connection would run could be checked. Nothing was run."
+msgstr "Не удалось проверить всё, что запустит это подключение. Ничего не запущено."
+
+#: src/sshtune/gtk/connection_test_messages.py:139
 msgid "Pick a Host block or type a host to test."
 msgstr "Выберите блок Host или введите хост для проверки."
 
-#: src/sshtune/gtk/connection_test_messages.py:129
+#: src/sshtune/gtk/connection_test_messages.py:143
 msgid "The Test Terminal needs the gtkghostty terminal, which is not installed."
 msgstr "Тестовому терминалу нужен терминал gtkghostty, который не установлен."
 
-#: src/sshtune/gtk/connection_test_messages.py:133
+#: src/sshtune/gtk/connection_test_messages.py:147
 #, python-brace-format
 msgid "{file}, line {line}: {pattern}"
 msgstr "{file}, строка {line}: {pattern}"
@@ -1355,23 +1368,23 @@ msgstr "Открыть тестовый терминал"
 msgid "Checking the configuration…"
 msgstr "Проверка конфигурации…"
 
-#: src/sshtune/gtk/connection_test_window.py:224
+#: src/sshtune/gtk/connection_test_window.py:230
 msgid "Not started."
 msgstr "Не запущено."
 
-#: src/sshtune/gtk/connection_test_window.py:228
+#: src/sshtune/gtk/connection_test_window.py:234
 msgid "The configuration does not read this file."
 msgstr "Конфигурация не читает этот файл."
 
-#: src/sshtune/gtk/connection_test_window.py:252
+#: src/sshtune/gtk/connection_test_window.py:258
 msgid "The test could not start. See the log."
 msgstr "Не удалось запустить тест. См. журнал."
 
-#: src/sshtune/gtk/connection_test_window.py:278
+#: src/sshtune/gtk/connection_test_window.py:284
 msgid "Stopped."
 msgstr "Остановлено."
 
-#: src/sshtune/gtk/connection_test_window.py:366
+#: src/sshtune/gtk/connection_test_window.py:372
 msgid "Logged in; the session has ended."
 msgstr "Вход выполнен; сеанс завершён."
 

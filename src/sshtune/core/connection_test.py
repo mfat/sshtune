@@ -41,7 +41,9 @@ from .trace import Trace
 
 #: How long Quick Check waits for ssh, in seconds.
 QUICK_CHECK_TIMEOUT = 30
-_MAX_HOPS = 8
+#: The most jump hosts a connection test inspects; a longer route is never
+#: ready (:data:`TOO_MANY_HOPS`).
+MAX_JUMP_HOSTS = 8
 _SCRUBBED_ENV = ("SSH_ASKPASS", "SSH_ASKPASS_REQUIRE")
 
 
@@ -62,47 +64,66 @@ def _command_values(values: Dict[str, str], *, local: bool) -> List[str]:
     return found
 
 
-def _hops(proxyjump: str) -> List[Target]:
+def _jump_items(proxyjump: str) -> List[str]:
+    """The hosts of a ProxyJump value, as written, first hop first."""
     if not proxyjump or proxyjump.lower() == "none":
         return []
-    hops = []
-    for item in proxyjump.split(","):
-        item = item.strip()
-        if item.startswith("ssh://"):
-            item = item[len("ssh://"):]
-        if item:
-            hops.append(parse_target(item))
-    return hops
+    return [item.strip() for item in proxyjump.split(",") if item.strip()]
+
+
+def _jump_target(item: str) -> Target:
+    if item.startswith("ssh://"):
+        item = item[len("ssh://"):]
+    return parse_target(item)
+
+
+#: Why a readiness check could not inspect everything the connection
+#: would run (:attr:`Readiness.incomplete`).
+TOO_MANY_HOPS = "too_many_hops"
+JUMP_CYCLE = "jump_cycle"
 
 
 @dataclass
 class Readiness:
     """Whether a test may run: the commands it would run that are not
-    trusted (nothing runs until they are), or OpenSSH's own rejection."""
+    trusted (nothing runs until they are), OpenSSH's own rejection, or
+    why the jump hosts could not all be inspected (then nothing runs
+    either: a hop not inspected may run any command)."""
 
     pending: Tuple[str, ...] = ()
     errors: Tuple[str, ...] = ()
     evaluation: Optional[SshConfigDraftEvaluation] = None
+    incomplete: str = ""
 
     @property
     def ready(self) -> bool:
-        return not self.pending and not self.errors
+        return not self.pending and not self.errors and not self.incomplete
 
 
 def readiness(backend, text: str, file: str, target: Target, *, local: bool) -> Readiness:
     """Ask OpenSSH about the destination and every jump host on its way,
     and collect what the connection would run. *local*: the test lets
-    ``LocalCommand`` run (the Test Terminal; Quick Check turns it off)."""
+    ``LocalCommand`` run on the destination (the Test Terminal; Quick
+    Check turns it off there, but cannot for the jump hosts).
+
+    The hops are followed as ssh follows them: for ``ProxyJump a,b,c`` it
+    runs ``ssh -J a,b … c``, which runs ``ssh -J a … b``, which runs
+    ``ssh … a``. So the route is one chain, and only the first host of a
+    list follows its own ProxyJump. A chain of more than ``MAX_JUMP_HOSTS``
+    jump hosts, or one that comes back to a hop it has been through (ssh would
+    never stop), is reported :attr:`Readiness.incomplete`, never ready.
+    """
     trusted = set(backend.trusted_commands())
     pending: List[str] = []
     seen = set()
     first: Optional[SshConfigDraftEvaluation] = None
-    queue = [target]
-    while queue and len(seen) <= _MAX_HOPS:
-        hop = queue.pop(0)
-        key = (hop.user, hop.host, hop.port)
+    hop, given_jump = target, None      # given_jump: the -J ssh passes it
+    while True:
+        key = (hop.user, hop.host, hop.port, given_jump)
         if key in seen:
-            continue
+            return Readiness(pending=tuple(pending), evaluation=first, incomplete=JUMP_CYCLE)
+        if len(seen) > MAX_JUMP_HOSTS:
+            return Readiness(pending=tuple(pending), evaluation=first, incomplete=TOO_MANY_HOPS)
         seen.add(key)
         evaluation = backend.evaluate_ssh_config_draft(EvaluateSshConfigDraftRequest(
             text=text, host=hop.host, user=hop.user, port=hop.port, file=file,
@@ -115,11 +136,15 @@ def readiness(backend, text: str, file: str, target: Target, *, local: bool) -> 
                 errors=tuple(e.diagnostic for e in evaluation.errors), evaluation=first
             )
         values = _values(evaluation)
-        for command in _command_values(values, local=local and hop is target):
+        for command in _command_values(values, local=local or hop is not target):
             if command not in trusted and command not in pending:
                 pending.append(command)
-        queue.extend(_hops(values.get("proxyjump", "")))
-    return Readiness(pending=tuple(pending), evaluation=first)
+        items = _jump_items(
+            given_jump if given_jump is not None else values.get("proxyjump", "")
+        )
+        if not items:
+            return Readiness(pending=tuple(pending), evaluation=first)
+        hop, given_jump = _jump_target(items[-1]), (",".join(items[:-1]) or None)
 
 
 @dataclass

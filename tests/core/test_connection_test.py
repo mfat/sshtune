@@ -69,6 +69,104 @@ def test_match_exec_is_still_asked_first(tmp_path):
     assert ready.pending == ("true",)
 
 
+def _chain(jumps: int, tail: str = "") -> str:
+    """web -> j1 -> j2 -> ... -> j<jumps>, one ProxyJump each; *tail* goes
+    in the last jump host's block."""
+    hosts = ["web"] + [f"j{n}" for n in range(1, jumps + 1)]
+    text = ""
+    for here, there in zip(hosts, hosts[1:]):
+        text += f"Host {here}\n    ProxyJump {there}\n"
+    return text + f"Host {hosts[-1]}\n{tail}"
+
+
+def test_an_ordinary_chain_is_ready(tmp_path):
+    backend, text = _backend(tmp_path, _chain(3))
+    ready = ct.readiness(backend, text, "", parse_target("web"), local=False)
+    assert ready.ready and not ready.incomplete
+
+
+def test_a_command_at_a_later_hop_waits_for_trust(tmp_path):
+    backend, text = _backend(tmp_path, _chain(5, "    ProxyCommand nc %h %p\n"))
+    ready = ct.readiness(backend, text, "", parse_target("web"), local=False)
+    assert ready.pending == ("nc %h %p",) and not ready.ready
+
+
+def test_the_exact_hop_limit_is_inspected_whole(tmp_path):
+    jumps = ct.MAX_JUMP_HOSTS
+    backend, text = _backend(tmp_path, _chain(jumps, "    KnownHostsCommand /bin/false %H\n"))
+    ready = ct.readiness(backend, text, "", parse_target("web"), local=False)
+    assert ready.pending == ("/bin/false %H",) and not ready.incomplete
+    backend.trust_commands(ready.pending)
+    assert ct.readiness(backend, text, "", parse_target("web"), local=False).ready
+
+
+def test_a_chain_past_the_limit_is_never_ready(tmp_path):
+    """The command at the hop past the limit is never seen: the test must
+    not run as if there were none (#13)."""
+    backend, text = _backend(tmp_path, _chain(ct.MAX_JUMP_HOSTS + 1, "    ProxyCommand nc %h %p\n"))
+    ready = ct.readiness(backend, text, "", parse_target("web"), local=False)
+    assert not ready.ready and ready.incomplete == ct.TOO_MANY_HOPS
+    # Trusting what was seen does not make it ready either.
+    backend.trust_commands(["nc %h %p"])
+    ready = ct.readiness(backend, text, "", parse_target("web"), local=False)
+    assert not ready.ready and ready.incomplete == ct.TOO_MANY_HOPS
+
+
+def test_a_jump_cycle_is_never_ready(tmp_path):
+    backend, text = _backend(tmp_path, "Host web\n    ProxyJump a\nHost a\n    ProxyJump web\n")
+    ready = ct.readiness(backend, text, "", parse_target("web"), local=False)
+    assert not ready.ready and ready.incomplete == ct.JUMP_CYCLE
+
+
+def test_a_jump_host_jumping_to_itself_is_never_ready(tmp_path):
+    backend, text = _backend(tmp_path, "Host web\n    ProxyJump a\nHost a\n    ProxyJump a\n")
+    ready = ct.readiness(backend, text, "", parse_target("web"), local=False)
+    # OpenSSH itself refuses this one ("jumphost loop"): never ready.
+    assert not ready.ready and (ready.errors or ready.incomplete == ct.JUMP_CYCLE)
+
+
+def test_a_jump_list_is_followed_as_ssh_follows_it(tmp_path):
+    """``ProxyJump a,b,c``: ssh reaches c with ``-J a,b`` and b with
+    ``-J a``, so only a's own ProxyJump counts. A host on the list twice is
+    no cycle."""
+    backend, text = _backend(
+        tmp_path,
+        "Host web\n    ProxyJump a,b,c\n"
+        "Host c\n    ProxyJump web\n"          # ignored: reached with -J a,b
+        "Host b\n    ProxyJump web\n"          # ignored: reached with -J a
+        "Host a\n    ProxyJump z\n"
+        "Host z\n    ProxyCommand nc %h %p\n",
+    )
+    ready = ct.readiness(backend, text, "", parse_target("web"), local=False)
+    assert ready.pending == ("nc %h %p",) and not ready.incomplete
+    backend, text = _backend(tmp_path, "Host web\n    ProxyJump a,b,a\n")
+    assert ct.readiness(backend, text, "", parse_target("web"), local=False).ready
+
+
+def test_nested_jump_hosts_are_all_inspected(tmp_path):
+    backend, text = _backend(
+        tmp_path,
+        "Host web\n    ProxyJump j1\n"
+        "Host j1\n    ProxyJump u@j2:2202,j3\n"
+        "Host j2\n    ProxyJump j4\n"
+        "Host j4\n    KnownHostsCommand /bin/false %H\n",
+    )
+    ready = ct.readiness(backend, text, "", parse_target("web"), local=False)
+    assert ready.pending == ("/bin/false %H",)
+
+
+def test_a_jump_hosts_local_command_waits_for_trust_in_quick_check(tmp_path):
+    """Quick Check's PermitLocalCommand=no is not passed on to the ssh a
+    jump host is reached with."""
+    backend, text = _backend(
+        tmp_path,
+        "Host web\n    ProxyJump hop\n"
+        "Host hop\n    PermitLocalCommand yes\n    LocalCommand echo hi\n",
+    )
+    ready = ct.readiness(backend, text, "", parse_target("web"), local=False)
+    assert ready.pending == ("echo hi",)
+
+
 @pytest.mark.skipif(os.name == "nt", reason="the sh wrapper is POSIX")
 def test_the_terminal_wrapper_logs_stderr_and_quotes_nothing(tmp_path):
     """Everything ssh writes to stderr goes to the log, whatever the log's

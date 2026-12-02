@@ -59,6 +59,33 @@ def test_a_proxycommand_waits_for_trust(gtk_app, tmp_path, open_root, wait):
     assert not window._running and window._launch is None
 
 
+@pytest.mark.parametrize("mode", ["quick", "terminal"])
+def test_jump_hosts_not_all_checked_never_start(gtk_app, tmp_path, open_root, wait, mode):
+    """A route too long to inspect, or one that loops, is never run, even
+    with every command seen trusted (#13)."""
+    from sshtune.core import connection_test as ct
+
+    if mode == "terminal" and not _terminal_available():
+        pytest.skip("needs gtkghostty")
+    marker = tmp_path / "ran"
+    hosts = ["web"] + [f"j{n}" for n in range(1, ct.MAX_JUMP_HOSTS + 2)]
+    long_route = "".join(f"Host {a}\n    ProxyJump {b}\n" for a, b in zip(hosts, hosts[1:]))
+    long_route += f"Host {hosts[-1]}\n    ProxyCommand touch {marker}\n"
+    loop = "Host web\n    ProxyJump a\nHost a\n    ProxyJump b\nHost b\n    ProxyJump web\n"
+    for text, words in ((long_route, "more than"), (loop, "lead back")):
+        root = tmp_path / "config"
+        root.write_text(text)
+        editor = open_root(root)
+        editor._client.trust_commands([f"touch {marker}"])
+        window = _test(editor, gtk_app, mode, "web")
+        assert wait(lambda: window.banner.get_revealed())
+        assert words in window.banner.get_title()
+        assert not window._running and window._launch is None and not marker.exists()
+        window.destroy()
+        editor._closing = True
+        editor.destroy()
+
+
 @pytest.fixture
 def rig_root(tmp_path):
     for name in ("id_nopass", "id_pass"):

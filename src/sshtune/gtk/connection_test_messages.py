@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from gettext import gettext as _
 
+from ..core import connection_test as ct
 from ..core import trace as t
 from ..core.store import display_name
 from ..i18n import N_
@@ -119,6 +120,19 @@ def pending_commands_text(commands) -> str:
     return _("This connection runs commands on this computer (ProxyCommand, "
              "KnownHostsCommand, LocalCommand or Match exec). Nothing runs until "
              "you allow them:\n{commands}").format(commands=listing)
+
+
+def incomplete_text(reason: str) -> str:
+    """Why the jump hosts could not all be checked (and nothing runs)."""
+    if reason == ct.JUMP_CYCLE:
+        return _("The jump hosts (ProxyJump) lead back to a host already on the way, "
+                 "so ssh would never connect. Nothing was run.")
+    if reason == ct.TOO_MANY_HOPS:
+        return _("The connection goes through more than {count} jump hosts (ProxyJump), "
+                 "too many to check what they would run. Nothing was run.").format(
+                     count=ct.MAX_JUMP_HOSTS)
+    return _("Not everything this connection would run could be checked. "
+             "Nothing was run.")
 
 
 def no_host_text() -> str:

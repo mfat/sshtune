@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sshtune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 00:47+0330\n"
+"POT-Creation-Date: 2026-12-02 13:05+0330\n"
 "PO-Revision-Date: 2026-10-01 14:15+0200\n"
 "Last-Translator: French translation contributors\n"
 "Language-Team: French\n"
@@ -568,7 +568,7 @@ msgstr[1] ""
 
 #: src/sshtune/gtk/advanced_config_messages.py:255
 #: src/sshtune/gtk/connection_test_window.py:163
-#: src/sshtune/gtk/connection_test_window.py:218
+#: src/sshtune/gtk/connection_test_window.py:224
 msgid "Allow"
 msgstr "Autoriser"
 
@@ -775,7 +775,7 @@ msgid "No problems found"
 msgstr "Aucun problème trouvé"
 
 #: src/sshtune/gtk/advanced_config_raw_view.py:71
-#: src/sshtune/gtk/advanced_config_window.py:1086
+#: src/sshtune/gtk/advanced_config_window.py:1093
 msgid "Discard"
 msgstr "Abandonner"
 
@@ -957,13 +957,13 @@ msgid "Remove"
 msgstr "Retirer"
 
 #: src/sshtune/gtk/advanced_config_structured_view.py:1134
-#: src/sshtune/gtk/advanced_config_window.py:828
-#: src/sshtune/gtk/advanced_config_window.py:1085
+#: src/sshtune/gtk/advanced_config_window.py:835
+#: src/sshtune/gtk/advanced_config_window.py:1092
 msgid "Cancel"
 msgstr "Annuler"
 
 #: src/sshtune/gtk/advanced_config_structured_view.py:1137
-#: src/sshtune/gtk/advanced_config_window.py:384
+#: src/sshtune/gtk/advanced_config_window.py:391
 msgid "Save"
 msgstr "Enregistrer"
 
@@ -975,310 +975,310 @@ msgstr "Modifier la note"
 msgid "Add Note"
 msgstr "Ajouter une note"
 
-#: src/sshtune/gtk/advanced_config_window.py:350
+#: src/sshtune/gtk/advanced_config_window.py:357
 msgid "Directives"
 msgstr "Directives"
 
-#: src/sshtune/gtk/advanced_config_window.py:351
+#: src/sshtune/gtk/advanced_config_window.py:358
 msgid "Effective"
 msgstr "Effective"
 
-#: src/sshtune/gtk/advanced_config_window.py:352
+#: src/sshtune/gtk/advanced_config_window.py:359
 msgid "Raw"
 msgstr "Données brutes"
 
-#: src/sshtune/gtk/advanced_config_window.py:364
+#: src/sshtune/gtk/advanced_config_window.py:371
 msgid "Toggle Sidebar"
 msgstr "Afficher ou masquer la barre latérale"
 
-#: src/sshtune/gtk/advanced_config_window.py:372
+#: src/sshtune/gtk/advanced_config_window.py:379
 msgid "Undo"
 msgstr "Annuler"
 
-#: src/sshtune/gtk/advanced_config_window.py:376
+#: src/sshtune/gtk/advanced_config_window.py:383
 msgid "Redo"
 msgstr "Rétablir"
 
-#: src/sshtune/gtk/advanced_config_window.py:389
+#: src/sshtune/gtk/advanced_config_window.py:396
 msgid "Reload from Disk"
 msgstr "Recharger depuis le disque"
 
-#: src/sshtune/gtk/advanced_config_window.py:602
+#: src/sshtune/gtk/advanced_config_window.py:609
 msgid "The SSH configuration could not be read."
 msgstr "Impossible de lire la configuration SSH."
 
-#: src/sshtune/gtk/advanced_config_window.py:622
-#: src/sshtune/gtk/advanced_config_window.py:878
+#: src/sshtune/gtk/advanced_config_window.py:629
+#: src/sshtune/gtk/advanced_config_window.py:885
 msgid "This SSH configuration is read-only: changes cannot be saved."
 msgstr "Cette configuration SSH est en lecture seule : les modifications ne peuvent pas être enregistrées."
 
-#: src/sshtune/gtk/advanced_config_window.py:674
-#: src/sshtune/gtk/advanced_config_window.py:870
+#: src/sshtune/gtk/advanced_config_window.py:681
+#: src/sshtune/gtk/advanced_config_window.py:877
 msgid "The SSH configuration changed on disk since it was opened."
 msgstr "La configuration SSH a changé sur le disque depuis son ouverture."
 
 #. Through the menu's Reload: it asks before dropping the
 #. draft this save was meant to keep.
-#: src/sshtune/gtk/advanced_config_window.py:675
-#: src/sshtune/gtk/advanced_config_window.py:873
+#: src/sshtune/gtk/advanced_config_window.py:682
+#: src/sshtune/gtk/advanced_config_window.py:880
 msgid "Reload"
 msgstr "Recharger"
 
-#: src/sshtune/gtk/advanced_config_window.py:679
+#: src/sshtune/gtk/advanced_config_window.py:686
 msgid "Reloaded: the file changed on disk"
 msgstr "Rechargé : le fichier a changé sur le disque"
 
-#: src/sshtune/gtk/advanced_config_window.py:755
+#: src/sshtune/gtk/advanced_config_window.py:762
 msgid "Not saved: OpenSSH could not be asked to check the configuration."
 msgstr "Non enregistré : impossible de demander à OpenSSH de vérifier la configuration."
 
-#: src/sshtune/gtk/advanced_config_window.py:763
+#: src/sshtune/gtk/advanced_config_window.py:770
 msgid "Not Saved: OpenSSH Rejects This Configuration"
 msgstr "Non enregistré : OpenSSH refuse cette configuration"
 
-#: src/sshtune/gtk/advanced_config_window.py:765
+#: src/sshtune/gtk/advanced_config_window.py:772
 msgid "OpenSSH refuses the whole configuration over one such line, so no SSH connection would start. Correct it, then save."
 msgstr "OpenSSH refuse toute la configuration pour une seule ligne de ce genre : aucune connexion SSH ne démarrerait. Corrigez-la, puis enregistrez."
 
-#: src/sshtune/gtk/advanced_config_window.py:769
+#: src/sshtune/gtk/advanced_config_window.py:776
 msgid "Close"
 msgstr "Fermer"
 
-#: src/sshtune/gtk/advanced_config_window.py:771
+#: src/sshtune/gtk/advanced_config_window.py:778
 msgid "Show Line"
 msgstr "Afficher la ligne"
 
-#: src/sshtune/gtk/advanced_config_window.py:824
+#: src/sshtune/gtk/advanced_config_window.py:831
 msgid "Save With Problems?"
 msgstr "Enregistrer malgré les problèmes ?"
 
-#: src/sshtune/gtk/advanced_config_window.py:825
+#: src/sshtune/gtk/advanced_config_window.py:832
 msgid "OpenSSH accepts this configuration, but will not use these files:"
 msgstr "OpenSSH accepte cette configuration, mais n’utilisera pas ces fichiers :"
 
-#: src/sshtune/gtk/advanced_config_window.py:829
+#: src/sshtune/gtk/advanced_config_window.py:836
 msgid "Save Anyway"
 msgstr "Enregistrer quand même"
 
-#: src/sshtune/gtk/advanced_config_window.py:883
+#: src/sshtune/gtk/advanced_config_window.py:890
 msgid "The SSH configuration could not be saved."
 msgstr "Impossible d’enregistrer la configuration SSH."
 
-#: src/sshtune/gtk/advanced_config_window.py:883
+#: src/sshtune/gtk/advanced_config_window.py:890
 msgid "Dismiss"
 msgstr "Fermer"
 
 #. an earlier failure is history
-#: src/sshtune/gtk/advanced_config_window.py:890
+#: src/sshtune/gtk/advanced_config_window.py:897
 msgid "SSH configuration saved"
 msgstr "Configuration SSH enregistrée"
 
-#: src/sshtune/gtk/advanced_config_window.py:1045
+#: src/sshtune/gtk/advanced_config_window.py:1052
 #, python-brace-format
 msgid "No Host block names “{host}” in this file."
 msgstr "Aucun bloc Host de ce fichier ne nomme « {host} »."
 
-#: src/sshtune/gtk/advanced_config_window.py:1082
+#: src/sshtune/gtk/advanced_config_window.py:1089
 msgid "Discard unsaved changes?"
 msgstr "Abandonner les modifications non enregistrées ?"
 
-#: src/sshtune/gtk/advanced_config_window.py:1083
+#: src/sshtune/gtk/advanced_config_window.py:1090
 msgid "The changes made here have not been saved to the SSH configuration."
 msgstr "Les modifications faites ici n’ont pas été enregistrées dans la configuration SSH."
 
-#: src/sshtune/gtk/advanced_config_window.py:1214
+#: src/sshtune/gtk/advanced_config_window.py:1221
 msgid "Global options must stay above every Host and Match block: OpenSSH reads an option below a Host line as that host's."
 msgstr "Les options globales doivent rester au-dessus de tous les blocs Host et Match : OpenSSH lit une option placée sous une ligne Host comme appartenant à cet hôte."
 
-#: src/sshtune/gtk/advanced_config_window.py:1219
+#: src/sshtune/gtk/advanced_config_window.py:1226
 msgid "These host patterns contain quotes or commas, which a Match line reads differently. Change the line in the Raw view."
 msgstr "Ces motifs d’hôte contiennent des guillemets ou des virgules, qu’une ligne Match lit autrement. Modifiez la ligne dans la vue « Données brutes »."
 
-#: src/sshtune/gtk/advanced_config_window.py:1224
+#: src/sshtune/gtk/advanced_config_window.py:1231
 msgid "Match host checks the name after HostName has replaced it, which a Host block cannot do. Use Match originalhost to check the name as typed."
 msgstr "Match host vérifie le nom après son remplacement par HostName, ce qu’un bloc Host ne peut pas faire. Utilisez Match originalhost pour vérifier le nom tel qu’il a été saisi."
 
-#: src/sshtune/gtk/advanced_config_window.py:1230
+#: src/sshtune/gtk/advanced_config_window.py:1237
 msgid "This Match block checks more than the host name, so it cannot become a Host block without applying to different connections."
 msgstr "Ce bloc Match vérifie plus que le nom d’hôte : il ne peut donc pas devenir un bloc Host sans s’appliquer à d’autres connexions."
 
-#: src/sshtune/gtk/advanced_config_window.py:1235
+#: src/sshtune/gtk/advanced_config_window.py:1242
 msgid "These host names contain capital letters. A Host line matches them exactly, but a Match line ignores case, so the block would apply to different connections. Change the line in the Raw view."
 msgstr "Ces noms d’hôte contiennent des majuscules. Une ligne Host les compare exactement, mais une ligne Match ignore la casse : le bloc s’appliquerait donc à d’autres connexions. Modifiez la ligne dans la vue « Données brutes »."
 
-#: src/sshtune/gtk/advanced_config_window.py:1350
+#: src/sshtune/gtk/advanced_config_window.py:1357
 msgid "Choose a Key File"
 msgstr "Choisir un fichier de clé"
 
-#: src/sshtune/gtk/advanced_config_window.py:1381
+#: src/sshtune/gtk/advanced_config_window.py:1388
 #, python-brace-format
 msgid "Only you can read {path} now."
 msgstr "Vous seul pouvez désormais lire {path}."
 
-#: src/sshtune/gtk/advanced_config_window.py:1383
+#: src/sshtune/gtk/advanced_config_window.py:1390
 #, python-brace-format
 msgid "The permissions of {path} could not be changed."
 msgstr "Impossible de modifier les permissions de {path}."
 
-#: src/sshtune/gtk/advanced_config_window.py:1659
+#: src/sshtune/gtk/advanced_config_window.py:1666
 msgid "Back"
 msgstr "Retour"
 
-#: src/sshtune/gtk/advanced_config_window.py:1836
+#: src/sshtune/gtk/advanced_config_window.py:1843
 msgid "OpenSSH could not be asked about this configuration."
 msgstr "Impossible d’interroger OpenSSH sur cette configuration."
 
-#: src/sshtune/gtk/advanced_config_window.py:2145
-#: src/sshtune/gtk/advanced_config_window.py:2158
+#: src/sshtune/gtk/advanced_config_window.py:2152
+#: src/sshtune/gtk/advanced_config_window.py:2165
 msgid "Advanced Configuration"
 msgstr "Configuration avancée"
 
-#: src/sshtune/gtk/connection_test_messages.py:15
+#: src/sshtune/gtk/connection_test_messages.py:16
 msgid "Find host"
 msgstr "Trouver l’hôte"
 
-#: src/sshtune/gtk/connection_test_messages.py:16
+#: src/sshtune/gtk/connection_test_messages.py:17
 msgid "Connect"
 msgstr "Se connecter"
 
-#: src/sshtune/gtk/connection_test_messages.py:17
+#: src/sshtune/gtk/connection_test_messages.py:18
 msgid "Host key"
 msgstr "Clé d’hôte"
 
-#: src/sshtune/gtk/connection_test_messages.py:18
+#: src/sshtune/gtk/connection_test_messages.py:19
 msgid "Log in"
 msgstr "Connexion"
 
-#: src/sshtune/gtk/connection_test_messages.py:29
+#: src/sshtune/gtk/connection_test_messages.py:30
 #, python-brace-format
 msgid "Jump host {where}"
 msgstr "Hôte de rebond {where}"
 
-#: src/sshtune/gtk/connection_test_messages.py:30
+#: src/sshtune/gtk/connection_test_messages.py:31
 #, python-brace-format
 msgid "Destination {where}"
 msgstr "Destination {where}"
 
-#: src/sshtune/gtk/connection_test_messages.py:37
+#: src/sshtune/gtk/connection_test_messages.py:38
 msgid "Not reached"
 msgstr "Non atteint"
 
-#: src/sshtune/gtk/connection_test_messages.py:42
-#: src/sshtune/gtk/connection_test_messages.py:50
-#: src/sshtune/gtk/connection_test_messages.py:57
+#: src/sshtune/gtk/connection_test_messages.py:43
+#: src/sshtune/gtk/connection_test_messages.py:51
+#: src/sshtune/gtk/connection_test_messages.py:58
 msgid "Failed"
 msgstr "Échec"
 
-#: src/sshtune/gtk/connection_test_messages.py:43
+#: src/sshtune/gtk/connection_test_messages.py:44
 msgid "Through a proxy"
 msgstr "Par un proxy"
 
-#: src/sshtune/gtk/connection_test_messages.py:44
+#: src/sshtune/gtk/connection_test_messages.py:45
 msgid "Connected"
 msgstr "Connecté"
 
-#: src/sshtune/gtk/connection_test_messages.py:48
+#: src/sshtune/gtk/connection_test_messages.py:49
 #, python-brace-format
 msgid "Known: {file}, line {line}"
 msgstr "Connue : {file}, ligne {line}"
 
-#: src/sshtune/gtk/connection_test_messages.py:54
+#: src/sshtune/gtk/connection_test_messages.py:55
 #, python-brace-format
 msgid "With key {key}"
 msgstr "Avec la clé {key}"
 
-#: src/sshtune/gtk/connection_test_messages.py:55
+#: src/sshtune/gtk/connection_test_messages.py:56
 #, python-brace-format
 msgid "With {method}"
 msgstr "Avec {method}"
 
-#: src/sshtune/gtk/connection_test_messages.py:57
+#: src/sshtune/gtk/connection_test_messages.py:58
 #, python-brace-format
 msgid "Methods left: {methods}"
 msgstr "Méthodes restantes : {methods}"
 
-#: src/sshtune/gtk/connection_test_messages.py:64
+#: src/sshtune/gtk/connection_test_messages.py:65
 msgid "No answer within 30 seconds."
 msgstr "Pas de réponse en 30 secondes."
 
-#: src/sshtune/gtk/connection_test_messages.py:68
+#: src/sshtune/gtk/connection_test_messages.py:69
 msgid "Open the Test Terminal to type it."
 msgstr "Ouvrez le Terminal de test pour la saisir."
 
-#: src/sshtune/gtk/connection_test_messages.py:70
+#: src/sshtune/gtk/connection_test_messages.py:71
 msgid "Connecting…"
 msgstr "Connexion…"
 
-#: src/sshtune/gtk/connection_test_messages.py:72
+#: src/sshtune/gtk/connection_test_messages.py:73
 msgid "Connected and logged in."
 msgstr "Connecté et authentifié."
 
-#: src/sshtune/gtk/connection_test_messages.py:74
+#: src/sshtune/gtk/connection_test_messages.py:75
 #, python-brace-format
 msgid "The host name {host} could not be found."
 msgstr "Le nom d’hôte {host} est introuvable."
 
-#: src/sshtune/gtk/connection_test_messages.py:76
+#: src/sshtune/gtk/connection_test_messages.py:77
 #, python-brace-format
 msgid "{where} refused the connection."
 msgstr "{where} a refusé la connexion."
 
-#: src/sshtune/gtk/connection_test_messages.py:78
+#: src/sshtune/gtk/connection_test_messages.py:79
 #, python-brace-format
 msgid "{where} did not answer."
 msgstr "{where} n’a pas répondu."
 
-#: src/sshtune/gtk/connection_test_messages.py:81
+#: src/sshtune/gtk/connection_test_messages.py:82
 #, python-brace-format
 msgid "Could not connect to {where}: {reason}"
 msgstr "Connexion impossible à {where} : {reason}"
 
-#: src/sshtune/gtk/connection_test_messages.py:84
+#: src/sshtune/gtk/connection_test_messages.py:85
 msgid "The server's host key is not known yet, and ssh asks before trusting a new one. Open the Test Terminal to see its fingerprint."
 msgstr "La clé d’hôte du serveur n’est pas encore connue, et ssh demande avant de faire confiance à une nouvelle. Ouvrez le Terminal de test pour voir son empreinte."
 
-#: src/sshtune/gtk/connection_test_messages.py:86
+#: src/sshtune/gtk/connection_test_messages.py:87
 msgid "The server's host key is not known, and ssh did not accept it."
 msgstr "La clé d’hôte du serveur n’est pas connue, et ssh ne l’a pas acceptée."
 
-#: src/sshtune/gtk/connection_test_messages.py:90
+#: src/sshtune/gtk/connection_test_messages.py:91
 #, python-brace-format
 msgid "The server's host key has changed since it was saved ({file}, line {line}). ssh refuses to connect."
 msgstr "La clé d’hôte du serveur a changé depuis qu’elle a été enregistrée ({file}, ligne {line}). ssh refuse de se connecter."
 
-#: src/sshtune/gtk/connection_test_messages.py:93
+#: src/sshtune/gtk/connection_test_messages.py:94
 msgid "The server's host key has changed. ssh refuses to connect."
 msgstr "La clé d’hôte du serveur a changé. ssh refuse de se connecter."
 
-#: src/sshtune/gtk/connection_test_messages.py:97
+#: src/sshtune/gtk/connection_test_messages.py:98
 #, python-brace-format
 msgid "The server accepts the key {key}, but it needs its passphrase."
 msgstr "Le serveur accepte la clé {key}, mais elle a besoin de sa phrase de passe."
 
-#: src/sshtune/gtk/connection_test_messages.py:102
+#: src/sshtune/gtk/connection_test_messages.py:103
 #, python-brace-format
 msgid "ssh ignored the key {key}: other users can read it. Make the file readable only by you."
 msgstr "ssh a ignoré la clé {key} : d’autres utilisateurs peuvent la lire. Rendez le fichier lisible par vous seul."
 
-#: src/sshtune/gtk/connection_test_messages.py:106
+#: src/sshtune/gtk/connection_test_messages.py:107
 msgid "Logging in needs a password or a one-time code."
 msgstr "La connexion demande un mot de passe ou un code à usage unique."
 
-#: src/sshtune/gtk/connection_test_messages.py:109
+#: src/sshtune/gtk/connection_test_messages.py:110
 #, python-brace-format
 msgid "The server refused every way of logging in that was tried ({methods})."
 msgstr "Le serveur a refusé toutes les méthodes de connexion essayées ({methods})."
 
-#: src/sshtune/gtk/connection_test_messages.py:112
+#: src/sshtune/gtk/connection_test_messages.py:113
 #, python-brace-format
 msgid "ssh stopped (exit status {status}). See the log."
 msgstr "ssh s’est arrêté (code de sortie {status}). Voir le journal."
 
-#: src/sshtune/gtk/connection_test_messages.py:114
+#: src/sshtune/gtk/connection_test_messages.py:115
 msgid "ssh stopped. See the log."
 msgstr "ssh s’est arrêté. Voir le journal."
 
-#: src/sshtune/gtk/connection_test_messages.py:119
+#: src/sshtune/gtk/connection_test_messages.py:120
 #, python-brace-format
 msgid ""
 "This connection runs commands on this computer (ProxyCommand, KnownHostsCommand, LocalCommand or Match exec). Nothing runs until you allow them:\n"
@@ -1287,15 +1287,28 @@ msgstr ""
 "Cette connexion exécute des commandes sur cet ordinateur (ProxyCommand, KnownHostsCommand, LocalCommand ou Match exec). Rien ne s’exécute tant que vous ne les avez pas autorisées :\n"
 "{commands}"
 
-#: src/sshtune/gtk/connection_test_messages.py:125
+#: src/sshtune/gtk/connection_test_messages.py:128
+msgid "The jump hosts (ProxyJump) lead back to a host already on the way, so ssh would never connect. Nothing was run."
+msgstr "Les hôtes de rebond (ProxyJump) ramènent à un hôte déjà sur le chemin : ssh ne se connecterait jamais. Rien n’a été exécuté."
+
+#: src/sshtune/gtk/connection_test_messages.py:131
+#, python-brace-format
+msgid "The connection goes through more than {count} jump hosts (ProxyJump), too many to check what they would run. Nothing was run."
+msgstr "La connexion passe par plus de {count} hôtes de rebond (ProxyJump), trop pour vérifier ce qu’ils exécuteraient. Rien n’a été exécuté."
+
+#: src/sshtune/gtk/connection_test_messages.py:134
+msgid "Not everything this connection would run could be checked. Nothing was run."
+msgstr "Tout ce que cette connexion exécuterait n’a pas pu être vérifié. Rien n’a été exécuté."
+
+#: src/sshtune/gtk/connection_test_messages.py:139
 msgid "Pick a Host block or type a host to test."
 msgstr "Choisissez un bloc Host ou saisissez un hôte à tester."
 
-#: src/sshtune/gtk/connection_test_messages.py:129
+#: src/sshtune/gtk/connection_test_messages.py:143
 msgid "The Test Terminal needs the gtkghostty terminal, which is not installed."
 msgstr "Le Terminal de test a besoin du terminal gtkghostty, qui n’est pas installé."
 
-#: src/sshtune/gtk/connection_test_messages.py:133
+#: src/sshtune/gtk/connection_test_messages.py:147
 #, python-brace-format
 msgid "{file}, line {line}: {pattern}"
 msgstr "{file}, ligne {line} : {pattern}"
@@ -1340,23 +1353,23 @@ msgstr "Ouvrir le Terminal de test"
 msgid "Checking the configuration…"
 msgstr "Vérification de la configuration…"
 
-#: src/sshtune/gtk/connection_test_window.py:224
+#: src/sshtune/gtk/connection_test_window.py:230
 msgid "Not started."
 msgstr "Pas démarré."
 
-#: src/sshtune/gtk/connection_test_window.py:228
+#: src/sshtune/gtk/connection_test_window.py:234
 msgid "The configuration does not read this file."
 msgstr "La configuration ne lit pas ce fichier."
 
-#: src/sshtune/gtk/connection_test_window.py:252
+#: src/sshtune/gtk/connection_test_window.py:258
 msgid "The test could not start. See the log."
 msgstr "Le test n’a pas pu démarrer. Voir le journal."
 
-#: src/sshtune/gtk/connection_test_window.py:278
+#: src/sshtune/gtk/connection_test_window.py:284
 msgid "Stopped."
 msgstr "Arrêté."
 
-#: src/sshtune/gtk/connection_test_window.py:366
+#: src/sshtune/gtk/connection_test_window.py:372
 msgid "Logged in; the session has ended."
 msgstr "Connecté ; la session est terminée."
 

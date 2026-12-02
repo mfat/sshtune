@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sshtune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 00:47+0330\n"
+"POT-Creation-Date: 2026-12-02 13:05+0330\n"
 "PO-Revision-Date: 2026-09-05 11:35+0330\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -562,7 +562,7 @@ msgstr[0] ""
 
 #: src/sshtune/gtk/advanced_config_messages.py:255
 #: src/sshtune/gtk/connection_test_window.py:163
-#: src/sshtune/gtk/connection_test_window.py:218
+#: src/sshtune/gtk/connection_test_window.py:224
 msgid "Allow"
 msgstr "允许"
 
@@ -763,7 +763,7 @@ msgid "No problems found"
 msgstr "未发现问题"
 
 #: src/sshtune/gtk/advanced_config_raw_view.py:71
-#: src/sshtune/gtk/advanced_config_window.py:1086
+#: src/sshtune/gtk/advanced_config_window.py:1093
 msgid "Discard"
 msgstr "放弃"
 
@@ -944,13 +944,13 @@ msgid "Remove"
 msgstr "移除"
 
 #: src/sshtune/gtk/advanced_config_structured_view.py:1134
-#: src/sshtune/gtk/advanced_config_window.py:828
-#: src/sshtune/gtk/advanced_config_window.py:1085
+#: src/sshtune/gtk/advanced_config_window.py:835
+#: src/sshtune/gtk/advanced_config_window.py:1092
 msgid "Cancel"
 msgstr "取消"
 
 #: src/sshtune/gtk/advanced_config_structured_view.py:1137
-#: src/sshtune/gtk/advanced_config_window.py:384
+#: src/sshtune/gtk/advanced_config_window.py:391
 msgid "Save"
 msgstr "保存"
 
@@ -962,310 +962,310 @@ msgstr "编辑备注"
 msgid "Add Note"
 msgstr "添加备注"
 
-#: src/sshtune/gtk/advanced_config_window.py:350
+#: src/sshtune/gtk/advanced_config_window.py:357
 msgid "Directives"
 msgstr "指令"
 
-#: src/sshtune/gtk/advanced_config_window.py:351
+#: src/sshtune/gtk/advanced_config_window.py:358
 msgid "Effective"
 msgstr "生效值"
 
-#: src/sshtune/gtk/advanced_config_window.py:352
+#: src/sshtune/gtk/advanced_config_window.py:359
 msgid "Raw"
 msgstr "原始"
 
-#: src/sshtune/gtk/advanced_config_window.py:364
+#: src/sshtune/gtk/advanced_config_window.py:371
 msgid "Toggle Sidebar"
 msgstr "切换侧边栏"
 
-#: src/sshtune/gtk/advanced_config_window.py:372
+#: src/sshtune/gtk/advanced_config_window.py:379
 msgid "Undo"
 msgstr "撤销"
 
-#: src/sshtune/gtk/advanced_config_window.py:376
+#: src/sshtune/gtk/advanced_config_window.py:383
 msgid "Redo"
 msgstr "重做"
 
-#: src/sshtune/gtk/advanced_config_window.py:389
+#: src/sshtune/gtk/advanced_config_window.py:396
 msgid "Reload from Disk"
 msgstr "从磁盘重新加载"
 
-#: src/sshtune/gtk/advanced_config_window.py:602
+#: src/sshtune/gtk/advanced_config_window.py:609
 msgid "The SSH configuration could not be read."
 msgstr "无法读取 SSH 配置。"
 
-#: src/sshtune/gtk/advanced_config_window.py:622
-#: src/sshtune/gtk/advanced_config_window.py:878
+#: src/sshtune/gtk/advanced_config_window.py:629
+#: src/sshtune/gtk/advanced_config_window.py:885
 msgid "This SSH configuration is read-only: changes cannot be saved."
 msgstr "此 SSH 配置为只读：无法保存更改。"
 
-#: src/sshtune/gtk/advanced_config_window.py:674
-#: src/sshtune/gtk/advanced_config_window.py:870
+#: src/sshtune/gtk/advanced_config_window.py:681
+#: src/sshtune/gtk/advanced_config_window.py:877
 msgid "The SSH configuration changed on disk since it was opened."
 msgstr "SSH 配置自打开以来已在磁盘上发生更改。"
 
 #. Through the menu's Reload: it asks before dropping the
 #. draft this save was meant to keep.
-#: src/sshtune/gtk/advanced_config_window.py:675
-#: src/sshtune/gtk/advanced_config_window.py:873
+#: src/sshtune/gtk/advanced_config_window.py:682
+#: src/sshtune/gtk/advanced_config_window.py:880
 msgid "Reload"
 msgstr "重新载入"
 
-#: src/sshtune/gtk/advanced_config_window.py:679
+#: src/sshtune/gtk/advanced_config_window.py:686
 msgid "Reloaded: the file changed on disk"
 msgstr "已重新加载：文件在磁盘上已更改"
 
-#: src/sshtune/gtk/advanced_config_window.py:755
+#: src/sshtune/gtk/advanced_config_window.py:762
 msgid "Not saved: OpenSSH could not be asked to check the configuration."
 msgstr "未保存：无法请 OpenSSH 检查配置。"
 
-#: src/sshtune/gtk/advanced_config_window.py:763
+#: src/sshtune/gtk/advanced_config_window.py:770
 msgid "Not Saved: OpenSSH Rejects This Configuration"
 msgstr "未保存：OpenSSH 拒绝此配置"
 
-#: src/sshtune/gtk/advanced_config_window.py:765
+#: src/sshtune/gtk/advanced_config_window.py:772
 msgid "OpenSSH refuses the whole configuration over one such line, so no SSH connection would start. Correct it, then save."
 msgstr "OpenSSH 会因为这样的一行拒绝整个配置，任何 SSH 连接都无法启动。请先更正，再保存。"
 
-#: src/sshtune/gtk/advanced_config_window.py:769
+#: src/sshtune/gtk/advanced_config_window.py:776
 msgid "Close"
 msgstr "关闭"
 
-#: src/sshtune/gtk/advanced_config_window.py:771
+#: src/sshtune/gtk/advanced_config_window.py:778
 msgid "Show Line"
 msgstr "显示该行"
 
-#: src/sshtune/gtk/advanced_config_window.py:824
+#: src/sshtune/gtk/advanced_config_window.py:831
 msgid "Save With Problems?"
 msgstr "仍要保存有问题的配置？"
 
-#: src/sshtune/gtk/advanced_config_window.py:825
+#: src/sshtune/gtk/advanced_config_window.py:832
 msgid "OpenSSH accepts this configuration, but will not use these files:"
 msgstr "OpenSSH 接受此配置，但不会使用这些文件："
 
-#: src/sshtune/gtk/advanced_config_window.py:829
+#: src/sshtune/gtk/advanced_config_window.py:836
 msgid "Save Anyway"
 msgstr "仍然保存"
 
-#: src/sshtune/gtk/advanced_config_window.py:883
+#: src/sshtune/gtk/advanced_config_window.py:890
 msgid "The SSH configuration could not be saved."
 msgstr "无法保存 SSH 配置。"
 
-#: src/sshtune/gtk/advanced_config_window.py:883
+#: src/sshtune/gtk/advanced_config_window.py:890
 msgid "Dismiss"
 msgstr "忽略"
 
 #. an earlier failure is history
-#: src/sshtune/gtk/advanced_config_window.py:890
+#: src/sshtune/gtk/advanced_config_window.py:897
 msgid "SSH configuration saved"
 msgstr "SSH 配置已保存"
 
-#: src/sshtune/gtk/advanced_config_window.py:1045
+#: src/sshtune/gtk/advanced_config_window.py:1052
 #, python-brace-format
 msgid "No Host block names “{host}” in this file."
 msgstr "此文件中没有 Host 块指明“{host}”。"
 
-#: src/sshtune/gtk/advanced_config_window.py:1082
+#: src/sshtune/gtk/advanced_config_window.py:1089
 msgid "Discard unsaved changes?"
 msgstr "放弃未保存的更改？"
 
-#: src/sshtune/gtk/advanced_config_window.py:1083
+#: src/sshtune/gtk/advanced_config_window.py:1090
 msgid "The changes made here have not been saved to the SSH configuration."
 msgstr "此处所做的更改尚未保存到 SSH 配置。"
 
-#: src/sshtune/gtk/advanced_config_window.py:1214
+#: src/sshtune/gtk/advanced_config_window.py:1221
 msgid "Global options must stay above every Host and Match block: OpenSSH reads an option below a Host line as that host's."
 msgstr "全局选项必须位于所有 Host 和 Match 块之上：OpenSSH 会把 Host 行下方的选项当作该主机的选项。"
 
-#: src/sshtune/gtk/advanced_config_window.py:1219
+#: src/sshtune/gtk/advanced_config_window.py:1226
 msgid "These host patterns contain quotes or commas, which a Match line reads differently. Change the line in the Raw view."
 msgstr "这些主机模式包含引号或逗号，Match 行会以不同方式读取它们。请在“原始”视图中修改该行。"
 
-#: src/sshtune/gtk/advanced_config_window.py:1224
+#: src/sshtune/gtk/advanced_config_window.py:1231
 msgid "Match host checks the name after HostName has replaced it, which a Host block cannot do. Use Match originalhost to check the name as typed."
 msgstr "Match host 检查的是被 HostName 替换后的名称，Host 块无法做到这一点。请使用 Match originalhost 来检查输入时的名称。"
 
-#: src/sshtune/gtk/advanced_config_window.py:1230
+#: src/sshtune/gtk/advanced_config_window.py:1237
 msgid "This Match block checks more than the host name, so it cannot become a Host block without applying to different connections."
 msgstr "此 Match 块检查的不只是主机名，因此无法在不改变其适用连接的情况下转换为 Host 块。"
 
-#: src/sshtune/gtk/advanced_config_window.py:1235
+#: src/sshtune/gtk/advanced_config_window.py:1242
 msgid "These host names contain capital letters. A Host line matches them exactly, but a Match line ignores case, so the block would apply to different connections. Change the line in the Raw view."
 msgstr "这些主机名包含大写字母。Host 行会精确匹配它们，而 Match 行忽略大小写，因此该块会作用于不同的连接。请在“原始”视图中修改该行。"
 
-#: src/sshtune/gtk/advanced_config_window.py:1350
+#: src/sshtune/gtk/advanced_config_window.py:1357
 msgid "Choose a Key File"
 msgstr "选择密钥文件"
 
-#: src/sshtune/gtk/advanced_config_window.py:1381
+#: src/sshtune/gtk/advanced_config_window.py:1388
 #, python-brace-format
 msgid "Only you can read {path} now."
 msgstr "现在只有您可以读取 {path}。"
 
-#: src/sshtune/gtk/advanced_config_window.py:1383
+#: src/sshtune/gtk/advanced_config_window.py:1390
 #, python-brace-format
 msgid "The permissions of {path} could not be changed."
 msgstr "无法更改 {path} 的权限。"
 
-#: src/sshtune/gtk/advanced_config_window.py:1659
+#: src/sshtune/gtk/advanced_config_window.py:1666
 msgid "Back"
 msgstr "返回"
 
-#: src/sshtune/gtk/advanced_config_window.py:1836
+#: src/sshtune/gtk/advanced_config_window.py:1843
 msgid "OpenSSH could not be asked about this configuration."
 msgstr "无法就此配置询问 OpenSSH。"
 
-#: src/sshtune/gtk/advanced_config_window.py:2145
-#: src/sshtune/gtk/advanced_config_window.py:2158
+#: src/sshtune/gtk/advanced_config_window.py:2152
+#: src/sshtune/gtk/advanced_config_window.py:2165
 msgid "Advanced Configuration"
 msgstr "高级配置"
 
-#: src/sshtune/gtk/connection_test_messages.py:15
+#: src/sshtune/gtk/connection_test_messages.py:16
 msgid "Find host"
 msgstr "查找主机"
 
-#: src/sshtune/gtk/connection_test_messages.py:16
+#: src/sshtune/gtk/connection_test_messages.py:17
 msgid "Connect"
 msgstr "连接"
 
-#: src/sshtune/gtk/connection_test_messages.py:17
+#: src/sshtune/gtk/connection_test_messages.py:18
 msgid "Host key"
 msgstr "主机密钥"
 
-#: src/sshtune/gtk/connection_test_messages.py:18
+#: src/sshtune/gtk/connection_test_messages.py:19
 msgid "Log in"
 msgstr "登录"
 
-#: src/sshtune/gtk/connection_test_messages.py:29
+#: src/sshtune/gtk/connection_test_messages.py:30
 #, python-brace-format
 msgid "Jump host {where}"
 msgstr "跳板主机 {where}"
 
-#: src/sshtune/gtk/connection_test_messages.py:30
+#: src/sshtune/gtk/connection_test_messages.py:31
 #, python-brace-format
 msgid "Destination {where}"
 msgstr "目标 {where}"
 
-#: src/sshtune/gtk/connection_test_messages.py:37
+#: src/sshtune/gtk/connection_test_messages.py:38
 msgid "Not reached"
 msgstr "未到达"
 
-#: src/sshtune/gtk/connection_test_messages.py:42
-#: src/sshtune/gtk/connection_test_messages.py:50
-#: src/sshtune/gtk/connection_test_messages.py:57
+#: src/sshtune/gtk/connection_test_messages.py:43
+#: src/sshtune/gtk/connection_test_messages.py:51
+#: src/sshtune/gtk/connection_test_messages.py:58
 msgid "Failed"
 msgstr "失败"
 
-#: src/sshtune/gtk/connection_test_messages.py:43
+#: src/sshtune/gtk/connection_test_messages.py:44
 msgid "Through a proxy"
 msgstr "通过代理"
 
-#: src/sshtune/gtk/connection_test_messages.py:44
+#: src/sshtune/gtk/connection_test_messages.py:45
 msgid "Connected"
 msgstr "已连接"
 
-#: src/sshtune/gtk/connection_test_messages.py:48
+#: src/sshtune/gtk/connection_test_messages.py:49
 #, python-brace-format
 msgid "Known: {file}, line {line}"
 msgstr "已知：{file}，第 {line} 行"
 
-#: src/sshtune/gtk/connection_test_messages.py:54
+#: src/sshtune/gtk/connection_test_messages.py:55
 #, python-brace-format
 msgid "With key {key}"
 msgstr "使用密钥 {key}"
 
-#: src/sshtune/gtk/connection_test_messages.py:55
+#: src/sshtune/gtk/connection_test_messages.py:56
 #, python-brace-format
 msgid "With {method}"
 msgstr "使用 {method}"
 
-#: src/sshtune/gtk/connection_test_messages.py:57
+#: src/sshtune/gtk/connection_test_messages.py:58
 #, python-brace-format
 msgid "Methods left: {methods}"
 msgstr "剩余方法：{methods}"
 
-#: src/sshtune/gtk/connection_test_messages.py:64
+#: src/sshtune/gtk/connection_test_messages.py:65
 msgid "No answer within 30 seconds."
 msgstr "30 秒内没有响应。"
 
-#: src/sshtune/gtk/connection_test_messages.py:68
+#: src/sshtune/gtk/connection_test_messages.py:69
 msgid "Open the Test Terminal to type it."
 msgstr "打开测试终端以输入。"
 
-#: src/sshtune/gtk/connection_test_messages.py:70
+#: src/sshtune/gtk/connection_test_messages.py:71
 msgid "Connecting…"
 msgstr "正在连接…"
 
-#: src/sshtune/gtk/connection_test_messages.py:72
+#: src/sshtune/gtk/connection_test_messages.py:73
 msgid "Connected and logged in."
 msgstr "已连接并登录。"
 
-#: src/sshtune/gtk/connection_test_messages.py:74
+#: src/sshtune/gtk/connection_test_messages.py:75
 #, python-brace-format
 msgid "The host name {host} could not be found."
 msgstr "找不到主机名 {host}。"
 
-#: src/sshtune/gtk/connection_test_messages.py:76
+#: src/sshtune/gtk/connection_test_messages.py:77
 #, python-brace-format
 msgid "{where} refused the connection."
 msgstr "{where} 拒绝了连接。"
 
-#: src/sshtune/gtk/connection_test_messages.py:78
+#: src/sshtune/gtk/connection_test_messages.py:79
 #, python-brace-format
 msgid "{where} did not answer."
 msgstr "{where} 没有响应。"
 
-#: src/sshtune/gtk/connection_test_messages.py:81
+#: src/sshtune/gtk/connection_test_messages.py:82
 #, python-brace-format
 msgid "Could not connect to {where}: {reason}"
 msgstr "无法连接到 {where}：{reason}"
 
-#: src/sshtune/gtk/connection_test_messages.py:84
+#: src/sshtune/gtk/connection_test_messages.py:85
 msgid "The server's host key is not known yet, and ssh asks before trusting a new one. Open the Test Terminal to see its fingerprint."
 msgstr "服务器的主机密钥尚未知，ssh 在信任新密钥之前会询问。打开测试终端以查看其指纹。"
 
-#: src/sshtune/gtk/connection_test_messages.py:86
+#: src/sshtune/gtk/connection_test_messages.py:87
 msgid "The server's host key is not known, and ssh did not accept it."
 msgstr "服务器的主机密钥未知，ssh 没有接受它。"
 
-#: src/sshtune/gtk/connection_test_messages.py:90
+#: src/sshtune/gtk/connection_test_messages.py:91
 #, python-brace-format
 msgid "The server's host key has changed since it was saved ({file}, line {line}). ssh refuses to connect."
 msgstr "服务器的主机密钥自保存以来已更改（{file}，第 {line} 行）。ssh 拒绝连接。"
 
-#: src/sshtune/gtk/connection_test_messages.py:93
+#: src/sshtune/gtk/connection_test_messages.py:94
 msgid "The server's host key has changed. ssh refuses to connect."
 msgstr "服务器的主机密钥已更改。ssh 拒绝连接。"
 
-#: src/sshtune/gtk/connection_test_messages.py:97
+#: src/sshtune/gtk/connection_test_messages.py:98
 #, python-brace-format
 msgid "The server accepts the key {key}, but it needs its passphrase."
 msgstr "服务器接受密钥 {key}，但需要它的密码短语。"
 
-#: src/sshtune/gtk/connection_test_messages.py:102
+#: src/sshtune/gtk/connection_test_messages.py:103
 #, python-brace-format
 msgid "ssh ignored the key {key}: other users can read it. Make the file readable only by you."
 msgstr "ssh 忽略了密钥 {key}：其他用户可以读取它。请将该文件设为仅您可读。"
 
-#: src/sshtune/gtk/connection_test_messages.py:106
+#: src/sshtune/gtk/connection_test_messages.py:107
 msgid "Logging in needs a password or a one-time code."
 msgstr "登录需要密码或一次性验证码。"
 
-#: src/sshtune/gtk/connection_test_messages.py:109
+#: src/sshtune/gtk/connection_test_messages.py:110
 #, python-brace-format
 msgid "The server refused every way of logging in that was tried ({methods})."
 msgstr "服务器拒绝了尝试过的所有登录方式（{methods}）。"
 
-#: src/sshtune/gtk/connection_test_messages.py:112
+#: src/sshtune/gtk/connection_test_messages.py:113
 #, python-brace-format
 msgid "ssh stopped (exit status {status}). See the log."
 msgstr "ssh 已停止（退出状态 {status}）。请查看日志。"
 
-#: src/sshtune/gtk/connection_test_messages.py:114
+#: src/sshtune/gtk/connection_test_messages.py:115
 msgid "ssh stopped. See the log."
 msgstr "ssh 已停止。请查看日志。"
 
-#: src/sshtune/gtk/connection_test_messages.py:119
+#: src/sshtune/gtk/connection_test_messages.py:120
 #, python-brace-format
 msgid ""
 "This connection runs commands on this computer (ProxyCommand, KnownHostsCommand, LocalCommand or Match exec). Nothing runs until you allow them:\n"
@@ -1274,15 +1274,28 @@ msgstr ""
 "此连接会在这台计算机上运行命令（ProxyCommand、KnownHostsCommand、LocalCommand 或 Match exec）。在您允许之前不会运行任何内容：\n"
 "{commands}"
 
-#: src/sshtune/gtk/connection_test_messages.py:125
+#: src/sshtune/gtk/connection_test_messages.py:128
+msgid "The jump hosts (ProxyJump) lead back to a host already on the way, so ssh would never connect. Nothing was run."
+msgstr "跳板主机（ProxyJump）绕回到了路径上已有的主机，ssh 将永远无法连接。未运行任何内容。"
+
+#: src/sshtune/gtk/connection_test_messages.py:131
+#, python-brace-format
+msgid "The connection goes through more than {count} jump hosts (ProxyJump), too many to check what they would run. Nothing was run."
+msgstr "连接经过超过 {count} 个跳板主机（ProxyJump），数量太多，无法检查它们会运行什么。未运行任何内容。"
+
+#: src/sshtune/gtk/connection_test_messages.py:134
+msgid "Not everything this connection would run could be checked. Nothing was run."
+msgstr "无法检查此连接将运行的全部内容。未运行任何内容。"
+
+#: src/sshtune/gtk/connection_test_messages.py:139
 msgid "Pick a Host block or type a host to test."
 msgstr "选择一个 Host 块或输入要测试的主机。"
 
-#: src/sshtune/gtk/connection_test_messages.py:129
+#: src/sshtune/gtk/connection_test_messages.py:143
 msgid "The Test Terminal needs the gtkghostty terminal, which is not installed."
 msgstr "测试终端需要 gtkghostty 终端，但它未安装。"
 
-#: src/sshtune/gtk/connection_test_messages.py:133
+#: src/sshtune/gtk/connection_test_messages.py:147
 #, python-brace-format
 msgid "{file}, line {line}: {pattern}"
 msgstr "{file}，第 {line} 行：{pattern}"
@@ -1327,23 +1340,23 @@ msgstr "打开测试终端"
 msgid "Checking the configuration…"
 msgstr "正在检查配置…"
 
-#: src/sshtune/gtk/connection_test_window.py:224
+#: src/sshtune/gtk/connection_test_window.py:230
 msgid "Not started."
 msgstr "未开始。"
 
-#: src/sshtune/gtk/connection_test_window.py:228
+#: src/sshtune/gtk/connection_test_window.py:234
 msgid "The configuration does not read this file."
 msgstr "配置未读取此文件。"
 
-#: src/sshtune/gtk/connection_test_window.py:252
+#: src/sshtune/gtk/connection_test_window.py:258
 msgid "The test could not start. See the log."
 msgstr "测试无法启动。请查看日志。"
 
-#: src/sshtune/gtk/connection_test_window.py:278
+#: src/sshtune/gtk/connection_test_window.py:284
 msgid "Stopped."
 msgstr "已停止。"
 
-#: src/sshtune/gtk/connection_test_window.py:366
+#: src/sshtune/gtk/connection_test_window.py:372
 msgid "Logged in; the session has ended."
 msgstr "已登录；会话已结束。"
 

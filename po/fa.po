@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sshtune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 00:47+0330\n"
+"POT-Creation-Date: 2026-12-02 13:05+0330\n"
 "PO-Revision-Date: 2026-09-06 00:57+0330\n"
 "Last-Translator: mFat <newmfat@gmail.com>\n"
 "Language-Team: Persian\n"
@@ -571,7 +571,7 @@ msgstr[1] ""
 
 #: src/sshtune/gtk/advanced_config_messages.py:255
 #: src/sshtune/gtk/connection_test_window.py:163
-#: src/sshtune/gtk/connection_test_window.py:218
+#: src/sshtune/gtk/connection_test_window.py:224
 msgid "Allow"
 msgstr "اجازه دهید"
 
@@ -778,7 +778,7 @@ msgid "No problems found"
 msgstr "مشکلی پیدا نشد"
 
 #: src/sshtune/gtk/advanced_config_raw_view.py:71
-#: src/sshtune/gtk/advanced_config_window.py:1086
+#: src/sshtune/gtk/advanced_config_window.py:1093
 msgid "Discard"
 msgstr "دور انداختن"
 
@@ -960,13 +960,13 @@ msgid "Remove"
 msgstr "حذف کنید"
 
 #: src/sshtune/gtk/advanced_config_structured_view.py:1134
-#: src/sshtune/gtk/advanced_config_window.py:828
-#: src/sshtune/gtk/advanced_config_window.py:1085
+#: src/sshtune/gtk/advanced_config_window.py:835
+#: src/sshtune/gtk/advanced_config_window.py:1092
 msgid "Cancel"
 msgstr "لغو کنید"
 
 #: src/sshtune/gtk/advanced_config_structured_view.py:1137
-#: src/sshtune/gtk/advanced_config_window.py:384
+#: src/sshtune/gtk/advanced_config_window.py:391
 msgid "Save"
 msgstr "ذخیره کنید"
 
@@ -978,310 +978,310 @@ msgstr "ویرایش یادداشت"
 msgid "Add Note"
 msgstr "افزودن یادداشت"
 
-#: src/sshtune/gtk/advanced_config_window.py:350
+#: src/sshtune/gtk/advanced_config_window.py:357
 msgid "Directives"
 msgstr "دستورها"
 
-#: src/sshtune/gtk/advanced_config_window.py:351
+#: src/sshtune/gtk/advanced_config_window.py:358
 msgid "Effective"
 msgstr "مؤثر"
 
-#: src/sshtune/gtk/advanced_config_window.py:352
+#: src/sshtune/gtk/advanced_config_window.py:359
 msgid "Raw"
 msgstr "خام"
 
-#: src/sshtune/gtk/advanced_config_window.py:364
+#: src/sshtune/gtk/advanced_config_window.py:371
 msgid "Toggle Sidebar"
 msgstr "نمایش یا پنهان کردن نوار کناری"
 
-#: src/sshtune/gtk/advanced_config_window.py:372
+#: src/sshtune/gtk/advanced_config_window.py:379
 msgid "Undo"
 msgstr "واگرد"
 
-#: src/sshtune/gtk/advanced_config_window.py:376
+#: src/sshtune/gtk/advanced_config_window.py:383
 msgid "Redo"
 msgstr "انجام دوباره"
 
-#: src/sshtune/gtk/advanced_config_window.py:389
+#: src/sshtune/gtk/advanced_config_window.py:396
 msgid "Reload from Disk"
 msgstr "بارگذاری دوباره از دیسک"
 
-#: src/sshtune/gtk/advanced_config_window.py:602
+#: src/sshtune/gtk/advanced_config_window.py:609
 msgid "The SSH configuration could not be read."
 msgstr "پیکربندی SSH خوانده نشد."
 
-#: src/sshtune/gtk/advanced_config_window.py:622
-#: src/sshtune/gtk/advanced_config_window.py:878
+#: src/sshtune/gtk/advanced_config_window.py:629
+#: src/sshtune/gtk/advanced_config_window.py:885
 msgid "This SSH configuration is read-only: changes cannot be saved."
 msgstr "این پیکربندی SSH فقط‌خواندنی است: تغییرات ذخیره نمی‌شوند."
 
-#: src/sshtune/gtk/advanced_config_window.py:674
-#: src/sshtune/gtk/advanced_config_window.py:870
+#: src/sshtune/gtk/advanced_config_window.py:681
+#: src/sshtune/gtk/advanced_config_window.py:877
 msgid "The SSH configuration changed on disk since it was opened."
 msgstr "پیکربندی SSH از زمان باز شدن روی دیسک تغییر کرده است."
 
 #. Through the menu's Reload: it asks before dropping the
 #. draft this save was meant to keep.
-#: src/sshtune/gtk/advanced_config_window.py:675
-#: src/sshtune/gtk/advanced_config_window.py:873
+#: src/sshtune/gtk/advanced_config_window.py:682
+#: src/sshtune/gtk/advanced_config_window.py:880
 msgid "Reload"
 msgstr "بارگذاری مجدد"
 
-#: src/sshtune/gtk/advanced_config_window.py:679
+#: src/sshtune/gtk/advanced_config_window.py:686
 msgid "Reloaded: the file changed on disk"
 msgstr "دوباره بارگذاری شد: فایل روی دیسک تغییر کرد"
 
-#: src/sshtune/gtk/advanced_config_window.py:755
+#: src/sshtune/gtk/advanced_config_window.py:762
 msgid "Not saved: OpenSSH could not be asked to check the configuration."
 msgstr "ذخیره نشد: نمی‌شد از OpenSSH خواست پیکربندی را بررسی کند."
 
-#: src/sshtune/gtk/advanced_config_window.py:763
+#: src/sshtune/gtk/advanced_config_window.py:770
 msgid "Not Saved: OpenSSH Rejects This Configuration"
 msgstr "ذخیره نشد: OpenSSH این پیکربندی را رد می‌کند"
 
-#: src/sshtune/gtk/advanced_config_window.py:765
+#: src/sshtune/gtk/advanced_config_window.py:772
 msgid "OpenSSH refuses the whole configuration over one such line, so no SSH connection would start. Correct it, then save."
 msgstr "OpenSSH به‌خاطر یک چنین خطی کل پیکربندی را رد می‌کند، پس هیچ اتصال SSH آغاز نمی‌شود. آن را درست کنید و سپس ذخیره کنید."
 
-#: src/sshtune/gtk/advanced_config_window.py:769
+#: src/sshtune/gtk/advanced_config_window.py:776
 msgid "Close"
 msgstr "بستن"
 
-#: src/sshtune/gtk/advanced_config_window.py:771
+#: src/sshtune/gtk/advanced_config_window.py:778
 msgid "Show Line"
 msgstr "نمایش خط"
 
-#: src/sshtune/gtk/advanced_config_window.py:824
+#: src/sshtune/gtk/advanced_config_window.py:831
 msgid "Save With Problems?"
 msgstr "با وجود مشکلات ذخیره شود؟"
 
-#: src/sshtune/gtk/advanced_config_window.py:825
+#: src/sshtune/gtk/advanced_config_window.py:832
 msgid "OpenSSH accepts this configuration, but will not use these files:"
 msgstr "OpenSSH این پیکربندی را می‌پذیرد، اما این فایل‌ها را به کار نمی‌برد:"
 
-#: src/sshtune/gtk/advanced_config_window.py:829
+#: src/sshtune/gtk/advanced_config_window.py:836
 msgid "Save Anyway"
 msgstr "در هر صورت ذخیره شود"
 
-#: src/sshtune/gtk/advanced_config_window.py:883
+#: src/sshtune/gtk/advanced_config_window.py:890
 msgid "The SSH configuration could not be saved."
 msgstr "پیکربندی SSH ذخیره نشد."
 
-#: src/sshtune/gtk/advanced_config_window.py:883
+#: src/sshtune/gtk/advanced_config_window.py:890
 msgid "Dismiss"
 msgstr "بستن"
 
 #. an earlier failure is history
-#: src/sshtune/gtk/advanced_config_window.py:890
+#: src/sshtune/gtk/advanced_config_window.py:897
 msgid "SSH configuration saved"
 msgstr "پیکربندی SSH ذخیره شد"
 
-#: src/sshtune/gtk/advanced_config_window.py:1045
+#: src/sshtune/gtk/advanced_config_window.py:1052
 #, python-brace-format
 msgid "No Host block names “{host}” in this file."
 msgstr "هیچ بلوک Host در این پرونده «{host}» را نام نبرده است."
 
-#: src/sshtune/gtk/advanced_config_window.py:1082
+#: src/sshtune/gtk/advanced_config_window.py:1089
 msgid "Discard unsaved changes?"
 msgstr "تغییرات ذخیره‌نشده دور ریخته شود؟"
 
-#: src/sshtune/gtk/advanced_config_window.py:1083
+#: src/sshtune/gtk/advanced_config_window.py:1090
 msgid "The changes made here have not been saved to the SSH configuration."
 msgstr "تغییرهای انجام‌شده در این‌جا در پیکربندی SSH ذخیره نشده‌اند."
 
-#: src/sshtune/gtk/advanced_config_window.py:1214
+#: src/sshtune/gtk/advanced_config_window.py:1221
 msgid "Global options must stay above every Host and Match block: OpenSSH reads an option below a Host line as that host's."
 msgstr "گزینه‌های سراسری باید بالاتر از همهٔ بلوک‌های Host و Match بمانند: OpenSSH گزینه‌ای را که زیر یک خط Host باشد متعلق به همان میزبان می‌خواند."
 
-#: src/sshtune/gtk/advanced_config_window.py:1219
+#: src/sshtune/gtk/advanced_config_window.py:1226
 msgid "These host patterns contain quotes or commas, which a Match line reads differently. Change the line in the Raw view."
 msgstr "این الگوهای میزبان دارای نقل‌قول یا ویرگول هستند که خط Match آن‌ها را به شکل دیگری می‌خواند. خط را در نمای «خام» تغییر دهید."
 
-#: src/sshtune/gtk/advanced_config_window.py:1224
+#: src/sshtune/gtk/advanced_config_window.py:1231
 msgid "Match host checks the name after HostName has replaced it, which a Host block cannot do. Use Match originalhost to check the name as typed."
 msgstr "Match host نام را پس از جایگزینی با HostName بررسی می‌کند، کاری که بلوک Host نمی‌تواند انجام دهد. برای بررسی نام همان‌طور که تایپ شده از Match originalhost استفاده کنید."
 
-#: src/sshtune/gtk/advanced_config_window.py:1230
+#: src/sshtune/gtk/advanced_config_window.py:1237
 msgid "This Match block checks more than the host name, so it cannot become a Host block without applying to different connections."
 msgstr "این بلوک Match چیزی بیش از نام میزبان را بررسی می‌کند، بنابراین نمی‌تواند بدون اعمال شدن بر اتصال‌های دیگر به بلوک Host تبدیل شود."
 
-#: src/sshtune/gtk/advanced_config_window.py:1235
+#: src/sshtune/gtk/advanced_config_window.py:1242
 msgid "These host names contain capital letters. A Host line matches them exactly, but a Match line ignores case, so the block would apply to different connections. Change the line in the Raw view."
 msgstr "این نام‌های میزبان حروف بزرگ دارند. خط Host آن‌ها را دقیقاً مقایسه می‌کند، اما خط Match بزرگی و کوچکی حروف را نادیده می‌گیرد، پس این بلوک روی اتصال‌های دیگری اعمال می‌شود. خط را در نمای «خام» تغییر دهید."
 
-#: src/sshtune/gtk/advanced_config_window.py:1350
+#: src/sshtune/gtk/advanced_config_window.py:1357
 msgid "Choose a Key File"
 msgstr "انتخاب پرونده کلید"
 
-#: src/sshtune/gtk/advanced_config_window.py:1381
+#: src/sshtune/gtk/advanced_config_window.py:1388
 #, python-brace-format
 msgid "Only you can read {path} now."
 msgstr "اکنون فقط شما می‌توانید {path} را بخوانید."
 
-#: src/sshtune/gtk/advanced_config_window.py:1383
+#: src/sshtune/gtk/advanced_config_window.py:1390
 #, python-brace-format
 msgid "The permissions of {path} could not be changed."
 msgstr "مجوزهای {path} تغییر داده نشد."
 
-#: src/sshtune/gtk/advanced_config_window.py:1659
+#: src/sshtune/gtk/advanced_config_window.py:1666
 msgid "Back"
 msgstr "برگشت"
 
-#: src/sshtune/gtk/advanced_config_window.py:1836
+#: src/sshtune/gtk/advanced_config_window.py:1843
 msgid "OpenSSH could not be asked about this configuration."
 msgstr "امکان پرسیدن از OpenSSH دربارهٔ این پیکربندی نبود."
 
-#: src/sshtune/gtk/advanced_config_window.py:2145
-#: src/sshtune/gtk/advanced_config_window.py:2158
+#: src/sshtune/gtk/advanced_config_window.py:2152
+#: src/sshtune/gtk/advanced_config_window.py:2165
 msgid "Advanced Configuration"
 msgstr "پیکربندی پیشرفته"
 
-#: src/sshtune/gtk/connection_test_messages.py:15
+#: src/sshtune/gtk/connection_test_messages.py:16
 msgid "Find host"
 msgstr "یافتن میزبان"
 
-#: src/sshtune/gtk/connection_test_messages.py:16
+#: src/sshtune/gtk/connection_test_messages.py:17
 msgid "Connect"
 msgstr "اتصال"
 
-#: src/sshtune/gtk/connection_test_messages.py:17
+#: src/sshtune/gtk/connection_test_messages.py:18
 msgid "Host key"
 msgstr "کلید میزبان"
 
-#: src/sshtune/gtk/connection_test_messages.py:18
+#: src/sshtune/gtk/connection_test_messages.py:19
 msgid "Log in"
 msgstr "ورود"
 
-#: src/sshtune/gtk/connection_test_messages.py:29
+#: src/sshtune/gtk/connection_test_messages.py:30
 #, python-brace-format
 msgid "Jump host {where}"
 msgstr "میزبان واسط {where}"
 
-#: src/sshtune/gtk/connection_test_messages.py:30
+#: src/sshtune/gtk/connection_test_messages.py:31
 #, python-brace-format
 msgid "Destination {where}"
 msgstr "مقصد {where}"
 
-#: src/sshtune/gtk/connection_test_messages.py:37
+#: src/sshtune/gtk/connection_test_messages.py:38
 msgid "Not reached"
 msgstr "نرسید"
 
-#: src/sshtune/gtk/connection_test_messages.py:42
-#: src/sshtune/gtk/connection_test_messages.py:50
-#: src/sshtune/gtk/connection_test_messages.py:57
+#: src/sshtune/gtk/connection_test_messages.py:43
+#: src/sshtune/gtk/connection_test_messages.py:51
+#: src/sshtune/gtk/connection_test_messages.py:58
 msgid "Failed"
 msgstr "ناموفق"
 
-#: src/sshtune/gtk/connection_test_messages.py:43
+#: src/sshtune/gtk/connection_test_messages.py:44
 msgid "Through a proxy"
 msgstr "از راه پراکسی"
 
-#: src/sshtune/gtk/connection_test_messages.py:44
+#: src/sshtune/gtk/connection_test_messages.py:45
 msgid "Connected"
 msgstr "متصل"
 
-#: src/sshtune/gtk/connection_test_messages.py:48
+#: src/sshtune/gtk/connection_test_messages.py:49
 #, python-brace-format
 msgid "Known: {file}, line {line}"
 msgstr "شناخته‌شده: {file}، خط {line}"
 
-#: src/sshtune/gtk/connection_test_messages.py:54
+#: src/sshtune/gtk/connection_test_messages.py:55
 #, python-brace-format
 msgid "With key {key}"
 msgstr "با کلید {key}"
 
-#: src/sshtune/gtk/connection_test_messages.py:55
+#: src/sshtune/gtk/connection_test_messages.py:56
 #, python-brace-format
 msgid "With {method}"
 msgstr "با {method}"
 
-#: src/sshtune/gtk/connection_test_messages.py:57
+#: src/sshtune/gtk/connection_test_messages.py:58
 #, python-brace-format
 msgid "Methods left: {methods}"
 msgstr "روش‌های باقی‌مانده: {methods}"
 
-#: src/sshtune/gtk/connection_test_messages.py:64
+#: src/sshtune/gtk/connection_test_messages.py:65
 msgid "No answer within 30 seconds."
 msgstr "در ۳۰ ثانیه پاسخی نیامد."
 
-#: src/sshtune/gtk/connection_test_messages.py:68
+#: src/sshtune/gtk/connection_test_messages.py:69
 msgid "Open the Test Terminal to type it."
 msgstr "برای تایپ کردن آن، ترمینال آزمایشی را باز کنید."
 
-#: src/sshtune/gtk/connection_test_messages.py:70
+#: src/sshtune/gtk/connection_test_messages.py:71
 msgid "Connecting…"
 msgstr "در حال اتصال…"
 
-#: src/sshtune/gtk/connection_test_messages.py:72
+#: src/sshtune/gtk/connection_test_messages.py:73
 msgid "Connected and logged in."
 msgstr "متصل شد و وارد شد."
 
-#: src/sshtune/gtk/connection_test_messages.py:74
+#: src/sshtune/gtk/connection_test_messages.py:75
 #, python-brace-format
 msgid "The host name {host} could not be found."
 msgstr "نام میزبان {host} پیدا نشد."
 
-#: src/sshtune/gtk/connection_test_messages.py:76
+#: src/sshtune/gtk/connection_test_messages.py:77
 #, python-brace-format
 msgid "{where} refused the connection."
 msgstr "{where} اتصال را رد کرد."
 
-#: src/sshtune/gtk/connection_test_messages.py:78
+#: src/sshtune/gtk/connection_test_messages.py:79
 #, python-brace-format
 msgid "{where} did not answer."
 msgstr "{where} پاسخ نداد."
 
-#: src/sshtune/gtk/connection_test_messages.py:81
+#: src/sshtune/gtk/connection_test_messages.py:82
 #, python-brace-format
 msgid "Could not connect to {where}: {reason}"
 msgstr "اتصال به {where} ممکن نشد: {reason}"
 
-#: src/sshtune/gtk/connection_test_messages.py:84
+#: src/sshtune/gtk/connection_test_messages.py:85
 msgid "The server's host key is not known yet, and ssh asks before trusting a new one. Open the Test Terminal to see its fingerprint."
 msgstr "کلید میزبان سرور هنوز شناخته نیست و ssh پیش از اعتماد به کلید تازه می‌پرسد. برای دیدن اثر انگشت آن، ترمینال آزمایشی را باز کنید."
 
-#: src/sshtune/gtk/connection_test_messages.py:86
+#: src/sshtune/gtk/connection_test_messages.py:87
 msgid "The server's host key is not known, and ssh did not accept it."
 msgstr "کلید میزبان سرور شناخته نیست و ssh آن را نپذیرفت."
 
-#: src/sshtune/gtk/connection_test_messages.py:90
+#: src/sshtune/gtk/connection_test_messages.py:91
 #, python-brace-format
 msgid "The server's host key has changed since it was saved ({file}, line {line}). ssh refuses to connect."
 msgstr "کلید میزبان سرور از زمانی که ذخیره شده تغییر کرده است ({file}، خط {line}). ssh از اتصال خودداری می‌کند."
 
-#: src/sshtune/gtk/connection_test_messages.py:93
+#: src/sshtune/gtk/connection_test_messages.py:94
 msgid "The server's host key has changed. ssh refuses to connect."
 msgstr "کلید میزبان سرور تغییر کرده است. ssh از اتصال خودداری می‌کند."
 
-#: src/sshtune/gtk/connection_test_messages.py:97
+#: src/sshtune/gtk/connection_test_messages.py:98
 #, python-brace-format
 msgid "The server accepts the key {key}, but it needs its passphrase."
 msgstr "سرور کلید {key} را می‌پذیرد، اما این کلید به عبارت عبورش نیاز دارد."
 
-#: src/sshtune/gtk/connection_test_messages.py:102
+#: src/sshtune/gtk/connection_test_messages.py:103
 #, python-brace-format
 msgid "ssh ignored the key {key}: other users can read it. Make the file readable only by you."
 msgstr "ssh کلید {key} را نادیده گرفت: کاربران دیگر می‌توانند آن را بخوانند. فایل را فقط برای خودتان قابل خواندن کنید."
 
-#: src/sshtune/gtk/connection_test_messages.py:106
+#: src/sshtune/gtk/connection_test_messages.py:107
 msgid "Logging in needs a password or a one-time code."
 msgstr "برای ورود به گذرواژه یا کد یک‌بارمصرف نیاز است."
 
-#: src/sshtune/gtk/connection_test_messages.py:109
+#: src/sshtune/gtk/connection_test_messages.py:110
 #, python-brace-format
 msgid "The server refused every way of logging in that was tried ({methods})."
 msgstr "سرور همه روش‌های ورودی را که امتحان شد رد کرد ({methods})."
 
-#: src/sshtune/gtk/connection_test_messages.py:112
+#: src/sshtune/gtk/connection_test_messages.py:113
 #, python-brace-format
 msgid "ssh stopped (exit status {status}). See the log."
 msgstr "ssh متوقف شد (وضعیت خروج {status}). گزارش را ببینید."
 
-#: src/sshtune/gtk/connection_test_messages.py:114
+#: src/sshtune/gtk/connection_test_messages.py:115
 msgid "ssh stopped. See the log."
 msgstr "ssh متوقف شد. گزارش را ببینید."
 
-#: src/sshtune/gtk/connection_test_messages.py:119
+#: src/sshtune/gtk/connection_test_messages.py:120
 #, python-brace-format
 msgid ""
 "This connection runs commands on this computer (ProxyCommand, KnownHostsCommand, LocalCommand or Match exec). Nothing runs until you allow them:\n"
@@ -1290,15 +1290,28 @@ msgstr ""
 "این اتصال روی این رایانه فرمان اجرا می‌کند (ProxyCommand، KnownHostsCommand، LocalCommand یا Match exec). تا اجازه ندهید چیزی اجرا نمی‌شود:\n"
 "{commands}"
 
-#: src/sshtune/gtk/connection_test_messages.py:125
+#: src/sshtune/gtk/connection_test_messages.py:128
+msgid "The jump hosts (ProxyJump) lead back to a host already on the way, so ssh would never connect. Nothing was run."
+msgstr "میزبان‌های پرش (ProxyJump) به میزبانی برمی‌گردند که پیش‌تر در مسیر بوده است، پس ssh هرگز وصل نمی‌شود. چیزی اجرا نشد."
+
+#: src/sshtune/gtk/connection_test_messages.py:131
+#, python-brace-format
+msgid "The connection goes through more than {count} jump hosts (ProxyJump), too many to check what they would run. Nothing was run."
+msgstr "این اتصال از بیش از {count} میزبان پرش (ProxyJump) می‌گذرد؛ بیش از آن است که بتوان بررسی کرد چه چیزی اجرا می‌کنند. چیزی اجرا نشد."
+
+#: src/sshtune/gtk/connection_test_messages.py:134
+msgid "Not everything this connection would run could be checked. Nothing was run."
+msgstr "همهٔ آنچه این اتصال اجرا می‌کند بررسی نشد. چیزی اجرا نشد."
+
+#: src/sshtune/gtk/connection_test_messages.py:139
 msgid "Pick a Host block or type a host to test."
 msgstr "یک بلوک Host انتخاب کنید یا میزبانی را برای آزمایش تایپ کنید."
 
-#: src/sshtune/gtk/connection_test_messages.py:129
+#: src/sshtune/gtk/connection_test_messages.py:143
 msgid "The Test Terminal needs the gtkghostty terminal, which is not installed."
 msgstr "ترمینال آزمایشی به ترمینال gtkghostty نیاز دارد که نصب نیست."
 
-#: src/sshtune/gtk/connection_test_messages.py:133
+#: src/sshtune/gtk/connection_test_messages.py:147
 #, python-brace-format
 msgid "{file}, line {line}: {pattern}"
 msgstr "{file}، خط {line}: {pattern}"
@@ -1343,23 +1356,23 @@ msgstr "باز کردن ترمینال آزمایشی"
 msgid "Checking the configuration…"
 msgstr "در حال بررسی پیکربندی…"
 
-#: src/sshtune/gtk/connection_test_window.py:224
+#: src/sshtune/gtk/connection_test_window.py:230
 msgid "Not started."
 msgstr "آغاز نشده."
 
-#: src/sshtune/gtk/connection_test_window.py:228
+#: src/sshtune/gtk/connection_test_window.py:234
 msgid "The configuration does not read this file."
 msgstr "پیکربندی این فایل را نمی‌خواند."
 
-#: src/sshtune/gtk/connection_test_window.py:252
+#: src/sshtune/gtk/connection_test_window.py:258
 msgid "The test could not start. See the log."
 msgstr "آزمایش آغاز نشد. گزارش را ببینید."
 
-#: src/sshtune/gtk/connection_test_window.py:278
+#: src/sshtune/gtk/connection_test_window.py:284
 msgid "Stopped."
 msgstr "متوقف شد."
 
-#: src/sshtune/gtk/connection_test_window.py:366
+#: src/sshtune/gtk/connection_test_window.py:372
 msgid "Logged in; the session has ended."
 msgstr "وارد شد؛ نشست به پایان رسید."
 
