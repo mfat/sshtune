@@ -1,5 +1,5 @@
 project('sshtune',
-  version: '0.2.0',  # keep in sync with src/sshtune/__init__.py and pyproject.toml
+  version: '0.2.1',  # keep in sync with src/sshtune/__init__.py and pyproject.toml
   license: 'GPL-3.0-or-later',
   meson_version: '>= 0.59.0',
 )

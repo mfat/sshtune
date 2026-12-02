@@ -41,6 +41,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.1" date="2026-12-02" type="stable">
+      <description translate="no">
+        <p>First stable release: 0.2.0, released with every package built,
+        macOS included.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-02" type="development">
       <description translate="no">
         <p>Second development release. The line each value comes from is now
