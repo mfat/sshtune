@@ -108,12 +108,16 @@ jobs:
       # The rig and window tests against the system's own sshd (Remote Login
       # need not be on: it runs as this user on 127.0.0.1).
       - name: Connection and window tests
+        env:
+          # The Intel runner is about twice as slow (window tests: 6-12 min
+          # against 3); a wait that runs out there is the runner, not sshtune.
+          SSHTUNE_GUI_WAIT_SCALE: ${{ matrix.arch == 'x86_64' && '16' || '8' }}
         run: |
           set -euo pipefail
           eval "$(python3 scripts/local-sshd-rig.py up "$RUNNER_TEMP/rig")"
           trap 'python3 scripts/local-sshd-rig.py down "$RUNNER_TEMP/rig"' EXIT
           python3 -m pytest -q -rs tests/rig
-          SSHTUNE_GUI_TESTS=1 SSHTUNE_APP_ID=io.github.mfat.sshtune.Tests SSHTUNE_GUI_WAIT_SCALE=8 \
+          SSHTUNE_GUI_TESTS=1 SSHTUNE_APP_ID=io.github.mfat.sshtune.Tests SSHTUNE_GUI_WAIT_SCALE="$SSHTUNE_GUI_WAIT_SCALE" \
             XDG_CONFIG_HOME="$RUNNER_TEMP/gui/config" XDG_DATA_HOME="$RUNNER_TEMP/gui/data" \
             python3 -m pytest -q -rs --durations=0 tests/gui
 
