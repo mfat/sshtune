@@ -273,6 +273,13 @@ class AdvancedConfigBase:
         #: Bumped when trust in the configuration's commands changes: the
         #: answers had before it are of another question.
         self._trust_serial = 0
+        #: Whether the evaluation scheduled next may run the configuration's
+        #: trusted Match exec commands: only one the user asked for (a host
+        #: typed, a block picked, Run). Edits, the search, prefetch, pattern
+        #: samples, opening and saving never run them (#16).
+        self._evaluate_execute = False
+        #: The dialog a save is waiting on, if any.
+        self._save_alert = None
         self.selected_uid: Optional[int] = None
         #: Where the selected block stood: a draft read anew (Apply, Reload)
         #: selects the block at the same place.
@@ -530,7 +537,7 @@ class AdvancedConfigBase:
         if text.strip() == self._pinned_host:
             return
         self._set_typed(text)
-        self._target_changed()
+        self._target_changed(execute=True)
 
     # -- the search field ------------------------------------------------
 
@@ -735,13 +742,25 @@ class AdvancedConfigBase:
         # Files the lines name, as they are now (with the text they go with).
         problems = self._file_problems()
         try:
-            # No agreed Match exec command goes with this question: it is
-            # about a made-up host, and an agreement is for the host it was
-            # given for. A draft that needs one run is saved unchecked.
             request = EvaluateSshConfigDraftRequest(text=text, host=_CHECK_HOST, file=file)
         except (TypeError, ValueError):
             self._refuse_unchecked()
             return
+        self._check_then_save(request, text, file, revision, problems, execute=False)
+
+    def _check_then_save(
+        self, request, text: str, file: str, revision: str, problems: list, *, execute: bool
+    ) -> None:
+        """Ask OpenSSH about *text*, then save it or say why not. Saving
+        runs none of the configuration's commands on its own (#15, #16):
+        when the check needs them, the user chooses (Run and Check, or Save
+        Unchecked, told what was not checked)."""
+
+        def then_save() -> None:
+            if problems:
+                self._confirm_problems(text, file, revision, problems)
+            else:
+                self._write(text, file, revision)
 
         def checked(result, error) -> None:
             if error is not None or result is None:
@@ -750,12 +769,47 @@ class AdvancedConfigBase:
                 self._refuse_unchecked()
             elif result.errors:
                 self._refuse_rejected(result.errors[0])
-            elif problems:
-                self._confirm_problems(text, file, revision, problems)
+            elif result.pending_exec or result.blocked_exec:
+                self._confirm_unchecked(
+                    result, then_save,
+                    lambda: self._check_then_save(
+                        request, text, file, revision, problems, execute=True
+                    ),
+                )
             else:
-                self._write(text, file, revision)
+                then_save()
 
-        self._run(lambda: self._ask_once(request), checked)
+        self._run(lambda: self._ask_once(request, execute=execute), checked)
+
+    def _confirm_unchecked(self, result, save, run_and_check) -> None:
+        """OpenSSH could not check the configuration without running its
+        commands. Say so, and save only if asked to."""
+        untrusted = bool(result.pending_exec)
+        alert = Adw.AlertDialog(
+            heading=_("Save Without OpenSSH's Check?"),
+            body=messages.unchecked_save_text(result),
+        )
+        alert.add_response("cancel", _("Cancel"))
+        alert.add_response("save", _("Save Unchecked"))
+        alert.set_response_appearance("save", Adw.ResponseAppearance.DESTRUCTIVE)
+        if not untrusted:
+            alert.add_response("run", _("Run and Check"))
+            alert.set_response_appearance("run", Adw.ResponseAppearance.SUGGESTED)
+        alert.set_default_response("cancel")
+        alert.set_close_response("cancel")
+
+        def answered(_dialog, response: str) -> None:
+            self._save_alert = None
+            if response == "save":
+                save()
+            elif response == "run":
+                run_and_check()
+            else:
+                self._save_over()
+
+        alert.connect("response", answered)
+        self._save_alert = alert
+        alert.present(self)
 
     def _refuse_unchecked(self) -> None:
         self._toasts.add_toast(Adw.Toast.new(_(
@@ -1037,7 +1091,7 @@ class AdvancedConfigBase:
         host, line, option = target["host"], target["line"], target["option"]
         if target["pin"] and host:
             self._set_typed(host)
-            self._target_changed()
+            self._target_changed(execute=True)
         uid = self.editor.owner_of_line(line, self._loaded_lines) if line else None
         if uid is None and host:
             uid = self._block_declaring(host)
@@ -1207,13 +1261,15 @@ class AdvancedConfigBase:
         self.sidebar.list.set_sensitive(not pending)
         self.sidebar.new_button.set_sensitive(not pending)
 
-    def _target_changed(self, *, idle: bool = False) -> None:
+    def _target_changed(self, *, idle: bool = False, execute: bool = False) -> None:
         # The field follows at once: the answer may be a while (a pattern
         # block's is asked of many hosts).
         self.effective.set_host(self.target_text(), self._typed_host())
         # A command can depend on the host (%h, %r): agreement to run it
         # was for the host in question at the time.
-        self._schedule_evaluation(idle=idle, now=not idle and self._answer_ready())
+        self._schedule_evaluation(
+            idle=idle, now=not idle and self._answer_ready(), execute=execute
+        )
 
     def _toast_refusal(self, refusal) -> None:
         if refusal is Refusal.GLOBAL_ORDER:
@@ -1507,16 +1563,18 @@ class AdvancedConfigBase:
         question on its own (a source followed from Effective, a host name
         searched for, ``go_to`` with *pin*) gives way to the block's own,
         so Effective follows the selection."""
-        self.select_block(uid)
+        self.select_block(uid, execute=True)
         if self._pinned_host:
             self._check_from_search = False
             self._set_typed("")
-            self._target_changed(idle=not self._answer_ready())
+            self._target_changed(idle=not self._answer_ready(), execute=True)
 
-    def select_block(self, uid: Optional[int]) -> None:
+    def select_block(self, uid: Optional[int], *, execute: bool = False) -> None:
         """Select a block, from the sidebar or the Raw view: the one shown,
         the one Alt+arrows move, and, unless a host is kept in question,
-        the one that says which host OpenSSH is asked about."""
+        the one that says which host OpenSSH is asked about. *execute*:
+        picked by the user (a click), so its answer may run trusted
+        commands; the Raw view's cursor moving does not."""
         if uid == self.selected_uid:
             return
         before = self._question()
@@ -1531,7 +1589,7 @@ class AdvancedConfigBase:
             # An answer had already is shown with the selection, in the same
             # frame. One that must be asked for is asked from the idle
             # loop, so the selection is painted first.
-            self._target_changed(idle=not self._answer_ready())
+            self._target_changed(idle=not self._answer_ready(), execute=execute)
         else:
             self._show_answer()             # the block's own lines and status
 
@@ -1637,7 +1695,7 @@ class AdvancedConfigBase:
             self.select_block(uid)
         if place["pinned"] != self._pinned_host:
             self._set_typed(place["pinned"])
-            self._target_changed()
+            self._target_changed(execute=True)
         self.show_page(place["page"])
         scroll = place["scroll"]
         GLib.idle_add(lambda: (self.structured.page.get_vadjustment().set_value(scroll), False)[1])
@@ -1690,7 +1748,13 @@ class AdvancedConfigBase:
         except (TypeError, ValueError):
             return None
 
-    def _schedule_evaluation(self, *, now: bool = False, idle: bool = False) -> None:
+    def _schedule_evaluation(
+        self, *, now: bool = False, idle: bool = False, execute: bool = False
+    ) -> None:
+        """Ask OpenSSH again. *execute*: the user asked for this answer, so
+        trusted commands may run for it; the next question scheduled
+        without it (an edit) takes that back."""
+        self._evaluate_execute = execute
         self._queue_problems()
         if self._evaluate_source:
             GLib.source_remove(self._evaluate_source)
@@ -1724,21 +1788,21 @@ class AdvancedConfigBase:
     def _forget_answers(self) -> None:
         self._answers_key, self._answers = None, {}
 
-    def _ask(self, request, cache: dict, key: tuple):
+    def _ask(self, request, cache: dict, key: tuple, execute: bool = False):
         """Ask the backend (from a worker thread) and keep an answer that is
         one. *cache* is the draft's own: a draft since replaced is not
-        given this answer."""
+        given this answer. *execute*: trusted commands may run for it."""
         with self._ask_lock:
-            answer = self._client.evaluate_ssh_config_draft(request)
+            answer = self._client.evaluate_ssh_config_draft(request, execute=execute)
         if answer.evaluated:
             cache[key] = answer
         return answer
 
-    def _ask_once(self, request):
+    def _ask_once(self, request, execute: bool = False):
         """Ask the backend a question whose answer is not kept (the check a
-        save makes), in turn with the others."""
+        save makes, the one at opening), in turn with the others."""
         with self._ask_lock:
-            return self._client.evaluate_ssh_config_draft(request)
+            return self._client.evaluate_ssh_config_draft(request, execute=execute)
 
     def _schedule_prefetch(self) -> None:
         if self._prefetch_source:
@@ -1793,6 +1857,7 @@ class AdvancedConfigBase:
 
     def _evaluate(self) -> bool:
         self._evaluate_source = 0
+        execute, self._evaluate_execute = self._evaluate_execute, False
         # Every question, the empty one included, outdates the ones before:
         # an answer still on its way for another host must not come back.
         self._request_serial = serial = self._request_serial + 1
@@ -1816,11 +1881,11 @@ class AdvancedConfigBase:
             if key in cache:
                 show(cache[key])                # had already: shown at once
                 return False
-            work = lambda: self._ask(request, cache, key)  # noqa: E731
+            work = lambda: self._ask(request, cache, key, execute)  # noqa: E731
         else:
             block = self._pattern_block()
             if block is not None:
-                had, work = self._related_work(block, serial, cache)
+                had, work = self._related_work(block, serial, cache, execute)
                 if had is not None:
                     show(had)
                     return False
@@ -1880,7 +1945,7 @@ class AdvancedConfigBase:
             return None
         return block
 
-    def _related_work(self, block, serial: int, cache: dict) -> tuple:
+    def _related_work(self, block, serial: int, cache: dict, execute: bool = False) -> tuple:
         """The question a pattern block stands for: which blocks apply to a
         host it applies to? ``(answer had already or None, work to get it)``.
 
@@ -1932,7 +1997,7 @@ class AdvancedConfigBase:
                 )
             except (TypeError, ValueError):
                 return None
-            return self._ask(request, cache, _answer_key(name))
+            return self._ask(request, cache, _answer_key(name), execute)
 
         def work():
             try:
@@ -1968,7 +2033,12 @@ class AdvancedConfigBase:
             return
         self._trust_serial += 1
         self._forget_answers()
-        self._schedule_evaluation(now=True)
+        self._schedule_evaluation(now=True, execute=True)
+
+    def _run_exec(self) -> None:
+        """Run the trusted commands this one answer needs, once: the user
+        asked for it (the banner's Run)."""
+        self._schedule_evaluation(now=True, execute=True)
 
     def _show_answer(self) -> None:
         """Hand OpenSSH's answer (or its absence) to the views."""
@@ -1985,6 +2055,11 @@ class AdvancedConfigBase:
                 self._show_answer_banner(
                     messages.pending_exec_text(evaluation),
                     messages.allow_exec_button(), self._allow_exec,
+                )
+            elif evaluation.blocked_exec:
+                self._show_answer_banner(
+                    messages.blocked_exec_text(evaluation),
+                    messages.run_exec_button(), self._run_exec,
                 )
             elif evaluation.errors:
                 self._show_answer_banner(messages.error_text(evaluation.errors[0]))

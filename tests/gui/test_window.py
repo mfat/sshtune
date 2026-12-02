@@ -142,3 +142,196 @@ def test_a_late_answer_does_not_overwrite_a_newer_target(gtk_app, tmp_path, open
                 and _port_of(window) == "3333")
     pump(1.0)
     assert _port_of(window) == "3333"
+
+
+# -- #16: trusted commands run only for an answer the user asked for ---------------
+
+def _counter_config(tmp_path):
+    count = tmp_path / "count"
+    command = f"echo . >> {count}"
+    root = tmp_path / "config"
+    root.write_text(
+        f'Match exec "{command}"\n    User viaexec\n'
+        "Host web\n    Port 2201\nHost a\nHost b\nHost *.prod\n    Port 2202\n"
+    )
+    return root, command, lambda: len(count.read_text().splitlines()) if count.exists() else 0
+
+
+def _open_trusted(open_root, root, command, pump, wait):
+    window = open_root(root)
+    window._client.trust_commands([command])
+    window.trust_changed()
+    pump(1.5)                                   # opening, prefetch, its answer
+    return window
+
+
+def _edit(window):
+    block = next(b for b in window.editor.blocks if b.patterns.strip() == "web")
+    window.editor.set_option(block.options[0].uid, "value", "2299")
+    window.editor.commit_typing()
+    window._after_typing(True)
+
+
+@pytest.mark.skipif(__import__("os").name == "nt", reason="sh redirection")
+def test_trusted_commands_run_only_for_an_answer_asked_for(gtk_app, tmp_path, open_root,
+                                                            pump, wait):
+    root, command, runs = _counter_config(tmp_path)
+    window = _open_trusted(open_root, root, command, pump, wait)
+    # Opening, trust changing, the prefetch of every host: nothing ran.
+    assert runs() == 0
+    assert window._evaluation is None or window._evaluation.blocked_exec
+
+    # Asked for (a host typed): runs, and the answer is OpenSSH's.
+    window.check_host("web")
+    assert wait(lambda: window._evaluation is not None and window._evaluation.evaluated)
+    asked = runs()
+    assert asked > 0
+    values = {v.key: v.value for v in window._evaluation.values}
+    assert values["user"] == "viaexec"
+
+    # Typing (debounced) and structure edits: nothing runs; the answer
+    # says commands were not run, and Run runs them once.
+    _edit(window)
+    assert wait(lambda: window._evaluation is not None and window._evaluation.blocked_exec)
+    pump(1.5)
+    assert runs() == asked
+    assert window.banner.get_revealed() and window.banner.get_button_label()
+    window._on_answer_banner_button()
+    assert wait(lambda: window._evaluation is not None and window._evaluation.evaluated)
+    assert runs() > asked
+    asked = runs()
+
+    # The search and the Raw view's cursor select blocks: nothing runs.
+    pattern = next(b for b in window.editor.blocks if b.patterns.strip() == "*.prod")
+    window.check_host("")
+    window.select_block(pattern.uid)
+    pump(1.5)
+    assert runs() == asked
+    # A block picked: its answer runs them (the pattern's sample hosts).
+    window.select_block(window.editor.blocks[1].uid)
+    window.block_picked(pattern.uid)
+    assert wait(lambda: window._related is not None)   # every sample host asked
+    assert runs() > asked
+    pump(1.0)
+    asked = runs()
+
+    # Trust taken back: nothing runs, even for an answer asked for.
+    window._client.forget_trust()
+    window.trust_changed()
+    window.check_host("a")
+    assert wait(lambda: window._evaluation is not None and window._evaluation.pending_exec)
+    pump(1.0)
+    assert runs() == asked
+
+
+# -- #15: what a save says when OpenSSH could not check -----------------------------
+
+def _respond(window, wait, response):
+    assert wait(lambda: window._save_alert is not None)
+    alert = window._save_alert
+    alert.emit("response", response)
+    alert.force_close()
+
+
+def _saved(root, wait, text):
+    return wait(lambda: text in root.read_text(), 10)
+
+
+@pytest.mark.skipif(__import__("os").name == "nt", reason="sh redirection")
+@pytest.mark.parametrize("response", ["cancel", "save", "run"])
+def test_a_save_that_needs_trusted_commands_asks(gtk_app, tmp_path, open_root, pump, wait,
+                                                  response):
+    root, command, runs = _counter_config(tmp_path)
+    window = _open_trusted(open_root, root, command, pump, wait)
+    _edit(window)
+    pump(1.0)
+    window.save()
+    assert wait(lambda: window._save_alert is not None)
+    assert "Match exec" in window._save_alert.get_body()
+    assert window._save_alert.has_response("run")
+    assert runs() == 0                       # not run merely to save
+    _respond(window, wait, response)
+    if response == "cancel":
+        pump(1.0)
+        assert "2299" not in root.read_text() and window.dirty and runs() == 0
+    elif response == "save":
+        assert _saved(root, wait, "2299") and runs() == 0
+    else:
+        assert _saved(root, wait, "2299") and runs() > 0
+    assert wait(lambda: not window._saving)
+
+
+def test_a_save_that_needs_untrusted_commands_says_so(gtk_app, tmp_path, open_root, pump,
+                                                       wait):
+    marker = tmp_path / "ran"
+    root = tmp_path / "config"
+    root.write_text(f'Match exec "touch {marker}"\n    User x\nHost web\n    Port 22\n')
+    window = open_root(root)
+    _edit(window)
+    window.save()
+    assert wait(lambda: window._save_alert is not None)
+    assert not window._save_alert.has_response("run")     # nothing to run unallowed
+    assert f"touch {marker}" in window._save_alert.get_body()
+    _respond(window, wait, "save")
+    assert _saved(root, wait, "2299") and not marker.exists()
+
+
+def test_a_rejected_configuration_is_not_saved(gtk_app, tmp_path, open_root, pump, wait):
+    root = tmp_path / "config"
+    root.write_text("Host web\n    Port 22\n")
+    window = open_root(root)
+    window.editor.replace_text("Host web\n    BogusOption 22\n")
+    window._after_structure()
+    window.save()
+    assert wait(lambda: window._save_alert is not None)
+    assert "Rejects" in window._save_alert.get_heading()
+    _respond(window, wait, "cancel")
+    pump(0.5)
+    assert "Bogus" not in root.read_text()
+
+
+def test_a_save_openssh_could_not_check_is_refused(gtk_app, tmp_path, open_root, pump, wait,
+                                                   monkeypatch):
+    root = tmp_path / "config"
+    root.write_text("Host web\n    Port 22\n")
+    window = open_root(root)
+    _edit(window)
+
+    def unavailable(*_args, **_kwargs):
+        raise OSError("ssh is gone")
+
+    monkeypatch.setattr(window._client, "evaluate_ssh_config_draft", unavailable)
+    window.save()
+    assert wait(lambda: not window._saving)
+    pump(0.5)
+    assert "2299" not in root.read_text() and window.dirty
+
+
+def test_an_edit_during_the_save_check_is_not_lost(gtk_app, tmp_path, open_root, pump, wait,
+                                                   monkeypatch):
+    """The save writes the text it checked; what was typed meanwhile stays
+    in the editor, unsaved."""
+    import threading
+
+    root = tmp_path / "config"
+    root.write_text("Host web\n    Port 22\n")
+    window = open_root(root)
+    _edit(window)
+    gate = threading.Event()
+    real = window._client.evaluate_ssh_config_draft
+
+    def slow(*args, **kwargs):
+        gate.wait(10)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(window._client, "evaluate_ssh_config_draft", slow)
+    window.save()
+    pump(0.3)
+    block = next(b for b in window.editor.blocks if b.patterns.strip() == "web")
+    window.editor.set_option(block.options[0].uid, "value", "2333")
+    window.editor.commit_typing()
+    window._after_typing(True)
+    gate.set()
+    assert _saved(root, wait, "2299")
+    assert wait(lambda: not window._saving)
+    assert "2333" in window.editor.text and window.dirty

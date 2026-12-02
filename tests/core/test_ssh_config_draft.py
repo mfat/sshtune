@@ -110,7 +110,7 @@ def test_a_draft_of_another_root_matches_the_saved_launch(tmp_path):
             ChallengeResponseAuthentication no
         """)
     context = DraftContext(str(root))
-    evaluation = evaluate_draft(_request(draft), context)
+    evaluation = evaluate_draft(_request(draft), context, execute=True)
     assert evaluation.evaluated, evaluation.errors
     assert evaluation.system_config == ""          # -F: no system-wide file
 
@@ -140,7 +140,7 @@ trusted = tuple(sys.argv[4:])
 evaluation = evaluate_draft(
     EvaluateSshConfigDraftRequest(text=draft, host=host),
     DraftContext(str(root)),
-    trusted,
+    trusted, execute=True,
 )
 with open(root, "w") as handle:          # save the draft
     handle.write(draft)
@@ -325,7 +325,7 @@ def _isolated(tmp_path, draft, host="web1", saved="", trusted=(), **kwargs):
     root.write_text(saved)
     return evaluate_draft(
         _request(textwrap.dedent(draft), host, **kwargs),
-        DraftContext(str(root)), trusted,
+        DraftContext(str(root)), trusted, execute=True,
     )
 
 
@@ -449,7 +449,7 @@ def test_a_superseded_evaluation_stops_and_leaves_nothing_running(tmp_path):
     with pytest.raises(DraftEvaluationCancelled):
         evaluate_draft(
             _request(f'Match exec "{command}"\n    User x\n', allowed_exec=(command,)),
-            DraftContext(str(root)), (), flag.is_set,
+            DraftContext(str(root)), (), flag.is_set, execute=True,
         )
     assert time.monotonic() - started < 5
     if os.name != "nt":  # no ps on Windows; there taskkill /T ends the tree
@@ -576,7 +576,7 @@ def _included_tree(tmp_path):
 def _included(root, target, text, host):
     return evaluate_draft(
         _request(text, host),
-        DraftContext(str(root), target_path=str(target)),
+        DraftContext(str(root), target_path=str(target)), execute=True,
     )
 
 

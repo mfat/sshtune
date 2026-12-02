@@ -30,7 +30,7 @@ sshtune never weakens host-key checking (`StrictHostKeyChecking=no`, `UserKnownH
 - Default and arbitrary configuration roots; safe single-file editing and Include navigation.
 - Explicit inspection targets, OpenSSH evaluation, provenance confidence, diagnostics and safe saves.
 - Quick Check, Test Terminal and connection trace.
-- Untrusted configuration opens without executing commands. Nothing a configuration can run (`Match exec`, `ProxyCommand`, `KnownHostsCommand`, `LocalCommand`) runs until the user trusts that root; evaluation reports itself incomplete until then. Background evaluation never runs a command the user has not agreed to.
+- Untrusted configuration opens without executing commands. Nothing a configuration can run (`Match exec`, `ProxyCommand`, `KnownHostsCommand`, `LocalCommand`) runs until the user trusts that root; evaluation reports itself incomplete until then. Trust is not standing permission either: an allowed command runs only for an answer the user asks for (a host typed, a block picked, Run, a connection test), never while typing, in the background (prefetch, a pattern's sample hosts, the check at opening) or to save. Such an answer reports itself blocked, with a Run button; a save that OpenSSH could not check says so and asks first (Run and Check, or Save Unchecked).
 - Local storage only; no account, cloud service or proprietary configuration format.
 - Linux, Windows and macOS. Linux ships first; a platform is claimed only once its release gates pass.
 

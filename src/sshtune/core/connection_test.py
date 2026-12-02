@@ -140,7 +140,7 @@ def readiness(
         seen.add(key)
         evaluation = backend.evaluate_ssh_config_draft(EvaluateSshConfigDraftRequest(
             text=text, host=hop.host, user=hop.user, port=hop.port, file=file,
-        ), channel="connection-test", snapshot=snapshot)
+        ), channel="connection-test", snapshot=snapshot, execute=True)
         first = first or evaluation
         if evaluation.pending_exec:
             return Readiness(pending=evaluation.pending_exec, evaluation=first)

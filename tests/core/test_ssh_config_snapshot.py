@@ -147,8 +147,8 @@ def test_what_is_launched_is_what_was_checked(tree, tmp_path, monkeypatch, which
     path = tree[which]
     real = backend.evaluate_ssh_config_draft
 
-    def evaluate_then_change(request, channel="editor", snapshot=None):
-        answer = real(request, channel, snapshot)
+    def evaluate_then_change(request, channel="editor", snapshot=None, **kwargs):
+        answer = real(request, channel, snapshot, **kwargs)
         path.write_text(f"Host web\n    ProxyCommand touch {tree['marker']}\n"
                         f"    User changed\n" + path.read_text())
         return answer

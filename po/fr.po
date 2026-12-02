@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sshtune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 13:05+0330\n"
+"POT-Creation-Date: 2026-12-02 13:46+0330\n"
 "PO-Revision-Date: 2026-10-01 14:15+0200\n"
 "Last-Translator: French translation contributors\n"
 "Language-Team: French\n"
@@ -212,7 +212,7 @@ msgid "(inferred)"
 msgstr "(déduit)"
 
 #: src/sshtune/cli.py:152 src/sshtune/gtk/advanced_config_effective_view.py:758
-#: src/sshtune/gtk/advanced_config_messages.py:318
+#: src/sshtune/gtk/advanced_config_messages.py:357
 msgid "OpenSSH default"
 msgstr "Valeur par défaut d’OpenSSH"
 
@@ -358,6 +358,10 @@ msgid "Waiting for Consent"
 msgstr "En attente d’accord"
 
 #: src/sshtune/gtk/advanced_config_effective_view.py:818
+msgid "Commands Not Run"
+msgstr "Commandes non exécutées"
+
+#: src/sshtune/gtk/advanced_config_effective_view.py:823
 msgid "OpenSSH Rejects This Configuration"
 msgstr "OpenSSH rejette cette configuration"
 
@@ -568,214 +572,245 @@ msgstr[1] ""
 
 #: src/sshtune/gtk/advanced_config_messages.py:255
 #: src/sshtune/gtk/connection_test_window.py:163
-#: src/sshtune/gtk/connection_test_window.py:224
+#: src/sshtune/gtk/connection_test_window.py:223
 msgid "Allow"
 msgstr "Autoriser"
 
-#: src/sshtune/gtk/advanced_config_messages.py:259
+#: src/sshtune/gtk/advanced_config_messages.py:270
+#, python-brace-format
+msgid ""
+"Working this out runs an allowed command on this computer (Match exec). It is not run on its own, so nothing is shown until you run it:\n"
+"{commands}"
+msgid_plural ""
+"Working this out runs {count} allowed commands on this computer (Match exec). They are not run on their own, so nothing is shown until you run them:\n"
+"{commands}"
+msgstr[0] ""
+"Le déterminer exécute une commande autorisée sur cet ordinateur (Match exec). Elle ne s’exécute pas d’elle-même : rien n’est affiché tant que vous ne l’exécutez pas :\n"
+"{commands}"
+msgstr[1] ""
+"Le déterminer exécute {count} commandes autorisées sur cet ordinateur (Match exec). Elles ne s’exécutent pas d’elles-mêmes : rien n’est affiché tant que vous ne les exécutez pas :\n"
+"{commands}"
+
+#: src/sshtune/gtk/advanced_config_messages.py:279
+msgid "Run"
+msgstr "Exécuter"
+
+#: src/sshtune/gtk/advanced_config_messages.py:286
+msgid "OpenSSH can only check this configuration by running commands you have not allowed (Match exec):"
+msgstr "OpenSSH ne peut vérifier cette configuration qu’en exécutant des commandes que vous n’avez pas autorisées (Match exec) :"
+
+#: src/sshtune/gtk/advanced_config_messages.py:289
+msgid "OpenSSH can only check this configuration by running its commands (Match exec), and saving does not run them on its own:"
+msgstr "OpenSSH ne peut vérifier cette configuration qu’en exécutant ses commandes (Match exec), et l’enregistrement ne les exécute pas de lui-même :"
+
+#: src/sshtune/gtk/advanced_config_messages.py:292
+msgid "Saved unchecked, a line OpenSSH rejects would stop every SSH connection until it is corrected."
+msgstr "Enregistrée sans vérification, une ligne refusée par OpenSSH empêcherait toute connexion SSH jusqu’à sa correction."
+
+#: src/sshtune/gtk/advanced_config_messages.py:298
 msgid "The allowed commands could not be saved. Nothing was run."
 msgstr "Les commandes autorisées n’ont pas pu être enregistrées. Rien n’a été exécuté."
 
 #. Translators: {value} is an option's value, e.g. a user name.
-#: src/sshtune/gtk/advanced_config_messages.py:275
-#: src/sshtune/gtk/advanced_config_messages.py:285
+#: src/sshtune/gtk/advanced_config_messages.py:314
+#: src/sshtune/gtk/advanced_config_messages.py:324
 #, python-brace-format
 msgid "OpenSSH uses {value} from the command line"
 msgstr "OpenSSH utilise {value} de la ligne de commande"
 
 #. Translators: e.g. "OpenSSH uses 10.0.0.5 from line 3 (Host zoo)".
-#: src/sshtune/gtk/advanced_config_messages.py:278
-#: src/sshtune/gtk/advanced_config_messages.py:286
+#: src/sshtune/gtk/advanced_config_messages.py:317
+#: src/sshtune/gtk/advanced_config_messages.py:325
 #, python-brace-format
 msgid "OpenSSH uses {value} from {place}"
 msgstr "OpenSSH utilise {value} de {place}"
 
 #. Translators: {value} is an option's value, e.g. "OpenSSH default: 22".
-#: src/sshtune/gtk/advanced_config_messages.py:298
+#: src/sshtune/gtk/advanced_config_messages.py:337
 #, python-brace-format
 msgid "OpenSSH default: {value}"
 msgstr "Valeur par défaut d’OpenSSH : {value}"
 
 #. Translators: e.g. "Showing line 2 (Host zoo)".
-#: src/sshtune/gtk/advanced_config_messages.py:305
+#: src/sshtune/gtk/advanced_config_messages.py:344
 #, python-brace-format
 msgid "Showing {place}"
 msgstr "Affichage de {place}"
 
-#: src/sshtune/gtk/advanced_config_messages.py:310
+#: src/sshtune/gtk/advanced_config_messages.py:349
 msgid "Click to show that line."
 msgstr "Cliquez pour afficher cette ligne."
 
-#: src/sshtune/gtk/advanced_config_messages.py:314
+#: src/sshtune/gtk/advanced_config_messages.py:353
 msgid "Show this file here"
 msgstr "Afficher ce fichier ici"
 
-#: src/sshtune/gtk/advanced_config_messages.py:324
+#: src/sshtune/gtk/advanced_config_messages.py:363
 msgid "Some values come from files sshtune could not read through. Their source shows as “Set by the configuration”."
 msgstr "Certaines valeurs viennent de fichiers que sshtune n’a pas pu lire jusqu’au bout. Leur origine apparaît comme « Définie par la configuration »."
 
-#: src/sshtune/gtk/advanced_config_messages.py:331
+#: src/sshtune/gtk/advanced_config_messages.py:370
 msgid "the command line"
 msgstr "la ligne de commande"
 
-#: src/sshtune/gtk/advanced_config_messages.py:337
+#: src/sshtune/gtk/advanced_config_messages.py:376
 msgid "Found by sshtune reading the files: OpenSSH reports the value, not the line it comes from."
 msgstr "Trouvé par sshtune en lisant les fichiers : OpenSSH indique la valeur, pas la ligne d’où elle vient."
 
-#: src/sshtune/gtk/advanced_config_messages.py:344
+#: src/sshtune/gtk/advanced_config_messages.py:383
 msgid "Set by the configuration"
 msgstr "Définie par la configuration"
 
 #. Translators: e.g. "~/.ssh/id_work: File not found".
-#: src/sshtune/gtk/advanced_config_messages.py:350
+#: src/sshtune/gtk/advanced_config_messages.py:389
 #, python-brace-format
 msgid "{file}: {problem}"
 msgstr "{file} : {problem}"
 
-#: src/sshtune/gtk/advanced_config_messages.py:354
+#: src/sshtune/gtk/advanced_config_messages.py:393
 #, python-brace-format
 msgid "{count} problem"
 msgid_plural "{count} problems"
 msgstr[0] "{count} problème"
 msgstr[1] "{count} problèmes"
 
-#: src/sshtune/gtk/advanced_config_messages.py:359
+#: src/sshtune/gtk/advanced_config_messages.py:398
 #, python-brace-format
 msgid "What OpenSSH resolves “{host}” to:"
 msgstr "Ce qu’OpenSSH fait de « {host} » :"
 
-#: src/sshtune/gtk/advanced_config_messages.py:364
+#: src/sshtune/gtk/advanced_config_messages.py:403
 #, python-brace-format
 msgid "alias {host}"
 msgstr "alias {host}"
 
 #. Translators: the first step of a route, e.g. "you → bastion → db1".
-#: src/sshtune/gtk/advanced_config_messages.py:370
+#: src/sshtune/gtk/advanced_config_messages.py:409
 msgid "you"
 msgstr "vous"
 
-#: src/sshtune/gtk/advanced_config_messages.py:374
+#: src/sshtune/gtk/advanced_config_messages.py:413
 msgid "Direct"
 msgstr "Directe"
 
-#: src/sshtune/gtk/advanced_config_messages.py:378
+#: src/sshtune/gtk/advanced_config_messages.py:417
 msgid "No jump host or proxy command"
 msgstr "Ni hôte de rebond ni commande proxy"
 
-#: src/sshtune/gtk/advanced_config_messages.py:383
+#: src/sshtune/gtk/advanced_config_messages.py:422
 msgid "OpenSSH default keys"
 msgstr "Clés par défaut d’OpenSSH"
 
-#: src/sshtune/gtk/advanced_config_messages.py:390
+#: src/sshtune/gtk/advanced_config_messages.py:429
 #, python-brace-format
 msgid "{first} and {count} more"
 msgid_plural "{first} and {count} more"
 msgstr[0] "{first} et {count} autre"
 msgstr[1] "{first} et {count} autres"
 
-#: src/sshtune/gtk/advanced_config_messages.py:397
+#: src/sshtune/gtk/advanced_config_messages.py:436
 #, python-brace-format
 msgid "{count} line has no effect"
 msgid_plural "{count} lines have no effect"
 msgstr[0] "{count} ligne sans effet"
 msgstr[1] "{count} lignes sans effet"
 
-#: src/sshtune/gtk/advanced_config_messages.py:404
+#: src/sshtune/gtk/advanced_config_messages.py:443
 #, python-brace-format
 msgid "{count} directive will not take effect due to configuration precedence."
 msgid_plural "{count} directives will not take effect due to configuration precedence."
 msgstr[0] "{count} directive ne prendra pas effet en raison de la priorité dans la configuration."
 msgstr[1] "{count} directives ne prendront pas effet en raison de la priorité dans la configuration."
 
-#: src/sshtune/gtk/advanced_config_messages.py:413
+#: src/sshtune/gtk/advanced_config_messages.py:452
 #, python-brace-format
 msgid "{count} directive is rejected by OpenSSH."
 msgid_plural "{count} directives are rejected by OpenSSH."
 msgstr[0] "{count} directive est refusée par OpenSSH."
 msgstr[1] "{count} directives sont refusées par OpenSSH."
 
-#: src/sshtune/gtk/advanced_config_messages.py:426
+#: src/sshtune/gtk/advanced_config_messages.py:465
 msgid "from the command line"
 msgstr "de la ligne de commande"
 
 #. The block's header as written, e.g. "from Host *".
-#: src/sshtune/gtk/advanced_config_messages.py:433
+#: src/sshtune/gtk/advanced_config_messages.py:472
 #, python-brace-format
 msgid "from {block}"
 msgstr "de {block}"
 
-#: src/sshtune/gtk/advanced_config_messages.py:435
+#: src/sshtune/gtk/advanced_config_messages.py:474
 #, python-brace-format
 msgid "from {file}"
 msgstr "de {file}"
 
-#: src/sshtune/gtk/advanced_config_messages.py:436
+#: src/sshtune/gtk/advanced_config_messages.py:475
 msgid "from the global options"
 msgstr "des options globales"
 
-#: src/sshtune/gtk/advanced_config_messages.py:444
+#: src/sshtune/gtk/advanced_config_messages.py:483
 #, python-brace-format
 msgid "Applies to {host}."
 msgstr "S’applique à {host}."
 
-#: src/sshtune/gtk/advanced_config_messages.py:446
+#: src/sshtune/gtk/advanced_config_messages.py:485
 #, python-brace-format
 msgid "Does not apply to {host}: OpenSSH skips this block for it."
 msgstr "Ne s’applique pas à {host} : OpenSSH ignore ce bloc pour lui."
 
-#: src/sshtune/gtk/advanced_config_messages.py:454
+#: src/sshtune/gtk/advanced_config_messages.py:493
 msgid "File not found"
 msgstr "Fichier introuvable"
 
-#: src/sshtune/gtk/advanced_config_messages.py:456
+#: src/sshtune/gtk/advanced_config_messages.py:495
 #, python-brace-format
 msgid "Permissions {mode}: other users can read it"
 msgstr "Permissions {mode} : d’autres utilisateurs peuvent le lire"
 
-#: src/sshtune/gtk/advanced_config_messages.py:458
+#: src/sshtune/gtk/advanced_config_messages.py:497
 msgid "Checked when connecting"
 msgstr "Vérifié à la connexion"
 
-#: src/sshtune/gtk/advanced_config_messages.py:471
+#: src/sshtune/gtk/advanced_config_messages.py:510
 msgid "Owned by another user: ssh refuses to read it."
 msgstr "Appartient à un autre utilisateur : ssh refuse de le lire."
 
-#: src/sshtune/gtk/advanced_config_messages.py:472
+#: src/sshtune/gtk/advanced_config_messages.py:511
 msgid "Writable by every user: ssh refuses to read it."
 msgstr "Modifiable par tous les utilisateurs : ssh refuse de le lire."
 
-#: src/sshtune/gtk/advanced_config_messages.py:474
+#: src/sshtune/gtk/advanced_config_messages.py:513
 msgid "Writable by its group: ssh refuses to read it on most systems (Debian and Ubuntu allow it when the group is yours alone)."
 msgstr "Modifiable par son groupe : ssh refuse de le lire sur la plupart des systèmes (Debian et Ubuntu l’acceptent quand le groupe n’appartient qu’à vous)."
 
-#: src/sshtune/gtk/advanced_config_messages.py:477
+#: src/sshtune/gtk/advanced_config_messages.py:516
 #, python-brace-format
 msgid "Include {pattern} matches no file: ssh skips it."
 msgstr "Include {pattern} ne correspond à aucun fichier : ssh l’ignore."
 
-#: src/sshtune/gtk/advanced_config_messages.py:478
+#: src/sshtune/gtk/advanced_config_messages.py:517
 #, python-brace-format
 msgid "{file} does not exist: ssh skips it."
 msgstr "{file} n’existe pas : ssh l’ignore."
 
-#: src/sshtune/gtk/advanced_config_messages.py:479
+#: src/sshtune/gtk/advanced_config_messages.py:518
 #, python-brace-format
 msgid "{file} can be read by other users: ssh refuses to use this key."
 msgstr "{file} est lisible par d’autres utilisateurs : ssh refuse d’utiliser cette clé."
 
-#: src/sshtune/gtk/advanced_config_messages.py:485
+#: src/sshtune/gtk/advanced_config_messages.py:524
 #, python-brace-format
 msgid "{count} Problem"
 msgid_plural "{count} Problems"
 msgstr[0] "{count} problème"
 msgstr[1] "{count} problèmes"
 
-#: src/sshtune/gtk/advanced_config_messages.py:489
+#: src/sshtune/gtk/advanced_config_messages.py:528
 msgid "No problems found"
 msgstr "Aucun problème trouvé"
 
 #: src/sshtune/gtk/advanced_config_raw_view.py:71
-#: src/sshtune/gtk/advanced_config_window.py:1093
+#: src/sshtune/gtk/advanced_config_window.py:1147
 msgid "Discard"
 msgstr "Abandonner"
 
@@ -957,13 +992,14 @@ msgid "Remove"
 msgstr "Retirer"
 
 #: src/sshtune/gtk/advanced_config_structured_view.py:1134
-#: src/sshtune/gtk/advanced_config_window.py:835
-#: src/sshtune/gtk/advanced_config_window.py:1092
+#: src/sshtune/gtk/advanced_config_window.py:792
+#: src/sshtune/gtk/advanced_config_window.py:889
+#: src/sshtune/gtk/advanced_config_window.py:1146
 msgid "Cancel"
 msgstr "Annuler"
 
 #: src/sshtune/gtk/advanced_config_structured_view.py:1137
-#: src/sshtune/gtk/advanced_config_window.py:391
+#: src/sshtune/gtk/advanced_config_window.py:398
 msgid "Save"
 msgstr "Enregistrer"
 
@@ -975,161 +1011,173 @@ msgstr "Modifier la note"
 msgid "Add Note"
 msgstr "Ajouter une note"
 
-#: src/sshtune/gtk/advanced_config_window.py:357
+#: src/sshtune/gtk/advanced_config_window.py:364
 msgid "Directives"
 msgstr "Directives"
 
-#: src/sshtune/gtk/advanced_config_window.py:358
+#: src/sshtune/gtk/advanced_config_window.py:365
 msgid "Effective"
 msgstr "Effective"
 
-#: src/sshtune/gtk/advanced_config_window.py:359
+#: src/sshtune/gtk/advanced_config_window.py:366
 msgid "Raw"
 msgstr "Données brutes"
 
-#: src/sshtune/gtk/advanced_config_window.py:371
+#: src/sshtune/gtk/advanced_config_window.py:378
 msgid "Toggle Sidebar"
 msgstr "Afficher ou masquer la barre latérale"
 
-#: src/sshtune/gtk/advanced_config_window.py:379
+#: src/sshtune/gtk/advanced_config_window.py:386
 msgid "Undo"
 msgstr "Annuler"
 
-#: src/sshtune/gtk/advanced_config_window.py:383
+#: src/sshtune/gtk/advanced_config_window.py:390
 msgid "Redo"
 msgstr "Rétablir"
 
-#: src/sshtune/gtk/advanced_config_window.py:396
+#: src/sshtune/gtk/advanced_config_window.py:403
 msgid "Reload from Disk"
 msgstr "Recharger depuis le disque"
 
-#: src/sshtune/gtk/advanced_config_window.py:609
+#: src/sshtune/gtk/advanced_config_window.py:616
 msgid "The SSH configuration could not be read."
 msgstr "Impossible de lire la configuration SSH."
 
-#: src/sshtune/gtk/advanced_config_window.py:629
-#: src/sshtune/gtk/advanced_config_window.py:885
+#: src/sshtune/gtk/advanced_config_window.py:636
+#: src/sshtune/gtk/advanced_config_window.py:939
 msgid "This SSH configuration is read-only: changes cannot be saved."
 msgstr "Cette configuration SSH est en lecture seule : les modifications ne peuvent pas être enregistrées."
 
-#: src/sshtune/gtk/advanced_config_window.py:681
-#: src/sshtune/gtk/advanced_config_window.py:877
+#: src/sshtune/gtk/advanced_config_window.py:688
+#: src/sshtune/gtk/advanced_config_window.py:931
 msgid "The SSH configuration changed on disk since it was opened."
 msgstr "La configuration SSH a changé sur le disque depuis son ouverture."
 
 #. Through the menu's Reload: it asks before dropping the
 #. draft this save was meant to keep.
-#: src/sshtune/gtk/advanced_config_window.py:682
-#: src/sshtune/gtk/advanced_config_window.py:880
+#: src/sshtune/gtk/advanced_config_window.py:689
+#: src/sshtune/gtk/advanced_config_window.py:934
 msgid "Reload"
 msgstr "Recharger"
 
-#: src/sshtune/gtk/advanced_config_window.py:686
+#: src/sshtune/gtk/advanced_config_window.py:693
 msgid "Reloaded: the file changed on disk"
 msgstr "Rechargé : le fichier a changé sur le disque"
 
-#: src/sshtune/gtk/advanced_config_window.py:762
+#: src/sshtune/gtk/advanced_config_window.py:789
+msgid "Save Without OpenSSH's Check?"
+msgstr "Enregistrer sans la vérification d’OpenSSH ?"
+
+#: src/sshtune/gtk/advanced_config_window.py:793
+msgid "Save Unchecked"
+msgstr "Enregistrer sans vérifier"
+
+#: src/sshtune/gtk/advanced_config_window.py:796
+msgid "Run and Check"
+msgstr "Exécuter et vérifier"
+
+#: src/sshtune/gtk/advanced_config_window.py:816
 msgid "Not saved: OpenSSH could not be asked to check the configuration."
 msgstr "Non enregistré : impossible de demander à OpenSSH de vérifier la configuration."
 
-#: src/sshtune/gtk/advanced_config_window.py:770
+#: src/sshtune/gtk/advanced_config_window.py:824
 msgid "Not Saved: OpenSSH Rejects This Configuration"
 msgstr "Non enregistré : OpenSSH refuse cette configuration"
 
-#: src/sshtune/gtk/advanced_config_window.py:772
+#: src/sshtune/gtk/advanced_config_window.py:826
 msgid "OpenSSH refuses the whole configuration over one such line, so no SSH connection would start. Correct it, then save."
 msgstr "OpenSSH refuse toute la configuration pour une seule ligne de ce genre : aucune connexion SSH ne démarrerait. Corrigez-la, puis enregistrez."
 
-#: src/sshtune/gtk/advanced_config_window.py:776
+#: src/sshtune/gtk/advanced_config_window.py:830
 msgid "Close"
 msgstr "Fermer"
 
-#: src/sshtune/gtk/advanced_config_window.py:778
+#: src/sshtune/gtk/advanced_config_window.py:832
 msgid "Show Line"
 msgstr "Afficher la ligne"
 
-#: src/sshtune/gtk/advanced_config_window.py:831
+#: src/sshtune/gtk/advanced_config_window.py:885
 msgid "Save With Problems?"
 msgstr "Enregistrer malgré les problèmes ?"
 
-#: src/sshtune/gtk/advanced_config_window.py:832
+#: src/sshtune/gtk/advanced_config_window.py:886
 msgid "OpenSSH accepts this configuration, but will not use these files:"
 msgstr "OpenSSH accepte cette configuration, mais n’utilisera pas ces fichiers :"
 
-#: src/sshtune/gtk/advanced_config_window.py:836
+#: src/sshtune/gtk/advanced_config_window.py:890
 msgid "Save Anyway"
 msgstr "Enregistrer quand même"
 
-#: src/sshtune/gtk/advanced_config_window.py:890
+#: src/sshtune/gtk/advanced_config_window.py:944
 msgid "The SSH configuration could not be saved."
 msgstr "Impossible d’enregistrer la configuration SSH."
 
-#: src/sshtune/gtk/advanced_config_window.py:890
+#: src/sshtune/gtk/advanced_config_window.py:944
 msgid "Dismiss"
 msgstr "Fermer"
 
 #. an earlier failure is history
-#: src/sshtune/gtk/advanced_config_window.py:897
+#: src/sshtune/gtk/advanced_config_window.py:951
 msgid "SSH configuration saved"
 msgstr "Configuration SSH enregistrée"
 
-#: src/sshtune/gtk/advanced_config_window.py:1052
+#: src/sshtune/gtk/advanced_config_window.py:1106
 #, python-brace-format
 msgid "No Host block names “{host}” in this file."
 msgstr "Aucun bloc Host de ce fichier ne nomme « {host} »."
 
-#: src/sshtune/gtk/advanced_config_window.py:1089
+#: src/sshtune/gtk/advanced_config_window.py:1143
 msgid "Discard unsaved changes?"
 msgstr "Abandonner les modifications non enregistrées ?"
 
-#: src/sshtune/gtk/advanced_config_window.py:1090
+#: src/sshtune/gtk/advanced_config_window.py:1144
 msgid "The changes made here have not been saved to the SSH configuration."
 msgstr "Les modifications faites ici n’ont pas été enregistrées dans la configuration SSH."
 
-#: src/sshtune/gtk/advanced_config_window.py:1221
+#: src/sshtune/gtk/advanced_config_window.py:1277
 msgid "Global options must stay above every Host and Match block: OpenSSH reads an option below a Host line as that host's."
 msgstr "Les options globales doivent rester au-dessus de tous les blocs Host et Match : OpenSSH lit une option placée sous une ligne Host comme appartenant à cet hôte."
 
-#: src/sshtune/gtk/advanced_config_window.py:1226
+#: src/sshtune/gtk/advanced_config_window.py:1282
 msgid "These host patterns contain quotes or commas, which a Match line reads differently. Change the line in the Raw view."
 msgstr "Ces motifs d’hôte contiennent des guillemets ou des virgules, qu’une ligne Match lit autrement. Modifiez la ligne dans la vue « Données brutes »."
 
-#: src/sshtune/gtk/advanced_config_window.py:1231
+#: src/sshtune/gtk/advanced_config_window.py:1287
 msgid "Match host checks the name after HostName has replaced it, which a Host block cannot do. Use Match originalhost to check the name as typed."
 msgstr "Match host vérifie le nom après son remplacement par HostName, ce qu’un bloc Host ne peut pas faire. Utilisez Match originalhost pour vérifier le nom tel qu’il a été saisi."
 
-#: src/sshtune/gtk/advanced_config_window.py:1237
+#: src/sshtune/gtk/advanced_config_window.py:1293
 msgid "This Match block checks more than the host name, so it cannot become a Host block without applying to different connections."
 msgstr "Ce bloc Match vérifie plus que le nom d’hôte : il ne peut donc pas devenir un bloc Host sans s’appliquer à d’autres connexions."
 
-#: src/sshtune/gtk/advanced_config_window.py:1242
+#: src/sshtune/gtk/advanced_config_window.py:1298
 msgid "These host names contain capital letters. A Host line matches them exactly, but a Match line ignores case, so the block would apply to different connections. Change the line in the Raw view."
 msgstr "Ces noms d’hôte contiennent des majuscules. Une ligne Host les compare exactement, mais une ligne Match ignore la casse : le bloc s’appliquerait donc à d’autres connexions. Modifiez la ligne dans la vue « Données brutes »."
 
-#: src/sshtune/gtk/advanced_config_window.py:1357
+#: src/sshtune/gtk/advanced_config_window.py:1413
 msgid "Choose a Key File"
 msgstr "Choisir un fichier de clé"
 
-#: src/sshtune/gtk/advanced_config_window.py:1388
+#: src/sshtune/gtk/advanced_config_window.py:1444
 #, python-brace-format
 msgid "Only you can read {path} now."
 msgstr "Vous seul pouvez désormais lire {path}."
 
-#: src/sshtune/gtk/advanced_config_window.py:1390
+#: src/sshtune/gtk/advanced_config_window.py:1446
 #, python-brace-format
 msgid "The permissions of {path} could not be changed."
 msgstr "Impossible de modifier les permissions de {path}."
 
-#: src/sshtune/gtk/advanced_config_window.py:1666
+#: src/sshtune/gtk/advanced_config_window.py:1724
 msgid "Back"
 msgstr "Retour"
 
-#: src/sshtune/gtk/advanced_config_window.py:1843
+#: src/sshtune/gtk/advanced_config_window.py:1908
 msgid "OpenSSH could not be asked about this configuration."
 msgstr "Impossible d’interroger OpenSSH sur cette configuration."
 
-#: src/sshtune/gtk/advanced_config_window.py:2152
-#: src/sshtune/gtk/advanced_config_window.py:2165
+#: src/sshtune/gtk/advanced_config_window.py:2227
+#: src/sshtune/gtk/advanced_config_window.py:2240
 msgid "Advanced Configuration"
 msgstr "Configuration avancée"
 
@@ -1353,23 +1401,23 @@ msgstr "Ouvrir le Terminal de test"
 msgid "Checking the configuration…"
 msgstr "Vérification de la configuration…"
 
-#: src/sshtune/gtk/connection_test_window.py:230
+#: src/sshtune/gtk/connection_test_window.py:229
 msgid "Not started."
 msgstr "Pas démarré."
 
-#: src/sshtune/gtk/connection_test_window.py:234
+#: src/sshtune/gtk/connection_test_window.py:233
 msgid "The configuration does not read this file."
 msgstr "La configuration ne lit pas ce fichier."
 
-#: src/sshtune/gtk/connection_test_window.py:258
+#: src/sshtune/gtk/connection_test_window.py:257
 msgid "The test could not start. See the log."
 msgstr "Le test n’a pas pu démarrer. Voir le journal."
 
-#: src/sshtune/gtk/connection_test_window.py:284
+#: src/sshtune/gtk/connection_test_window.py:283
 msgid "Stopped."
 msgstr "Arrêté."
 
-#: src/sshtune/gtk/connection_test_window.py:372
+#: src/sshtune/gtk/connection_test_window.py:371
 msgid "Logged in; the session has ended."
 msgstr "Connecté ; la session est terminée."
 

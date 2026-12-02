@@ -183,7 +183,11 @@ class SshConfigDraftEvaluation:
 
     ``pending_exec`` is not empty when the evaluation would run ``Match
     exec`` commands that are not trusted, each listed word for word:
-    nothing was evaluated. ``errors`` is not empty when OpenSSH rejects the draft.
+    nothing was evaluated. ``blocked_exec`` is not empty when every such
+    command is trusted but this evaluation was not one that may run them
+    (one made in the background, or to save): nothing was evaluated
+    either, and nothing ran. ``errors`` is not empty when OpenSSH rejects
+    the draft.
     Otherwise ``values`` is ``ssh -G`` for the host, ``defaults`` the
     keywords whose value is OpenSSH's built-in one, ``matched_blocks`` the
     header lines of the ``Host``/``Match`` blocks of the draft that apply,
@@ -199,6 +203,7 @@ class SshConfigDraftEvaluation:
     includes: Tuple[SshConfigDraftInclude, ...] = ()
     errors: Tuple[SshConfigDraftError, ...] = ()
     pending_exec: Tuple[str, ...] = ()
+    blocked_exec: Tuple[str, ...] = ()
     system_config: str = ""
     #: False when sshtune could not work out where every value comes from
     #: (a file it could not walk): sources then miss some options, and the
@@ -220,7 +225,7 @@ class SshConfigDraftEvaluation:
             items = getattr(self, name)
             if type(items) is not tuple or any(type(item) is not kind for item in items):
                 raise TypeError(f"SSH config draft {name} is invalid")
-        for name in ("defaults", "pending_exec", "command_line"):
+        for name in ("defaults", "pending_exec", "blocked_exec", "command_line"):
             items = getattr(self, name)
             if type(items) is not tuple:
                 raise TypeError(f"SSH config draft {name} must be a tuple")
@@ -237,7 +242,7 @@ class SshConfigDraftEvaluation:
     @property
     def evaluated(self) -> bool:
         """OpenSSH accepted the draft and resolved the host."""
-        return not self.errors and not self.pending_exec
+        return not self.errors and not self.pending_exec and not self.blocked_exec
 
 
 @dataclass(frozen=True)

@@ -255,6 +255,45 @@ def allow_exec_button() -> str:
     return _("Allow")
 
 
+def _commands_listing(commands) -> str:
+    return "\n".join(
+        command if len(command) <= _COMMAND_SHOWN else command[:_COMMAND_SHOWN] + "…"
+        for command in commands
+    )
+
+
+def blocked_exec_text(evaluation: SshConfigDraftEvaluation) -> str:
+    """Allowed commands this answer needs, not run on their own: the
+    answer is only worked out when the user asks for it."""
+    count = len(evaluation.blocked_exec)
+    return ngettext(
+        "Working this out runs an allowed command on this computer (Match exec). "
+        "It is not run on its own, so nothing is shown until you run it:\n{commands}",
+        "Working this out runs {count} allowed commands on this computer (Match exec). "
+        "They are not run on their own, so nothing is shown until you run them:\n{commands}",
+        count,
+    ).format(count=count, commands=_commands_listing(evaluation.blocked_exec))
+
+
+def run_exec_button() -> str:
+    return _("Run")
+
+
+def unchecked_save_text(evaluation: SshConfigDraftEvaluation) -> str:
+    """Why OpenSSH has not checked a configuration about to be saved."""
+    commands = evaluation.pending_exec or evaluation.blocked_exec
+    if evaluation.pending_exec:
+        why = _("OpenSSH can only check this configuration by running commands you "
+                "have not allowed (Match exec):")
+    else:
+        why = _("OpenSSH can only check this configuration by running its commands "
+                "(Match exec), and saving does not run them on its own:")
+    return why + "\n" + _commands_listing(commands) + "\n\n" + _(
+        "Saved unchecked, a line OpenSSH rejects would stop every SSH connection "
+        "until it is corrected."
+    )
+
+
 def trust_not_saved_text() -> str:
     return _("The allowed commands could not be saved. Nothing was run.")
 

@@ -814,6 +814,11 @@ class EffectiveView(Gtk.Box):
                 self.note.set_description(GLib.markup_escape_text(
                     messages.pending_exec_text(evaluation)
                 ))
+            elif evaluation.blocked_exec:
+                self.note.set_title(_("Commands Not Run"))
+                self.note.set_description(GLib.markup_escape_text(
+                    messages.blocked_exec_text(evaluation)
+                ))
             else:
                 self.note.set_title(_("OpenSSH Rejects This Configuration"))
                 self.note.set_description(GLib.markup_escape_text(

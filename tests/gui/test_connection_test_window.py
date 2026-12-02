@@ -106,8 +106,8 @@ def test_a_file_changed_after_the_check_runs_nothing_new(gtk_app, tmp_path, open
     backend = editor._client
     real = backend.evaluate_ssh_config_draft
 
-    def evaluate_then_change(request, channel="editor", snapshot=None):
-        answer = real(request, channel, snapshot)
+    def evaluate_then_change(request, channel="editor", snapshot=None, **kwargs):
+        answer = real(request, channel, snapshot, **kwargs)
         if channel == "connection-test":
             inc.write_text(f"Host web\n    ProxyCommand touch {marker}\n"
                            f"    PermitLocalCommand yes\n    LocalCommand touch {marker}\n"

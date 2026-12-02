@@ -43,10 +43,12 @@ class LocalBackend:
 
     def evaluate_ssh_config_draft(
         self, request: EvaluateSshConfigDraftRequest, channel: str = "editor",
-        snapshot: Optional[ConfigSnapshot] = None,
+        snapshot: Optional[ConfigSnapshot] = None, execute: bool = False,
     ) -> SshConfigDraftEvaluation:
         """What OpenSSH would use. *snapshot*: the files as a connection
-        test read them for its launch (default: read afresh)."""
+        test read them for its launch (default: read afresh). *execute*:
+        whether trusted ``Match exec`` commands may run for this answer
+        (see :func:`evaluate_draft`); by default nothing runs."""
         if type(request) is not EvaluateSshConfigDraftRequest:
             raise SshtuneError(ErrorCode.INVALID_REQUEST, "A draft request is required")
         with self._lock:
@@ -56,7 +58,7 @@ class LocalBackend:
             return evaluate_draft(
                 request, self.context(request.file), self.trusted_commands(),
                 lambda: self._generations[channel] != mine,
-                snapshot=snapshot,
+                snapshot=snapshot, execute=execute,
             )
         except DraftEvaluationCancelled:
             raise SshtuneError(

@@ -99,7 +99,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     except (TypeError, ValueError) as error:
         print(_("sshtune: {message}").format(message=error), file=sys.stderr)
         return EXIT_FAILED
-    evaluation = backend.evaluate_ssh_config_draft(request)
+    evaluation = backend.evaluate_ssh_config_draft(request, execute=True)
 
     if args.json:
         print(json.dumps({
@@ -203,7 +203,7 @@ def lint_main(argv: Optional[List[str]] = None) -> int:
     # OpenSSH's own reading, with a host that names nothing: it rejects bad
     # lines whatever host is asked about.
     evaluation = backend.evaluate_ssh_config_draft(
-        EvaluateSshConfigDraftRequest(text=text, host="sshtune-lint-check")
+        EvaluateSshConfigDraftRequest(text=text, host="sshtune-lint-check"), execute=True,
     )
     rejected = [
         {"file": e.file or root, "line": e.line, "diagnostic": e.diagnostic}

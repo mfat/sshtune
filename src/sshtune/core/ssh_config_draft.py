@@ -439,8 +439,15 @@ def evaluate_draft(
     trusted: Sequence[str] = (),
     cancelled: Optional[Callable[[], bool]] = None,
     snapshot: Optional[ConfigSnapshot] = None,
+    execute: bool = False,
 ) -> SshConfigDraftEvaluation:
     """Resolve ``request.host`` from the draft as a launch would.
+
+    *execute*: whether this evaluation may run the trusted ``Match exec``
+    commands it needs (one the user asked for: a host picked, Run).
+    Otherwise, when it needs any, nothing runs and the answer lists them
+    (``blocked_exec``): consent to inspect is no consent to run them in
+    the background, on every keystroke or to save.
 
     Nothing runs while the evaluation would run a ``Match exec`` command
     that is neither in *trusted* nor in ``request.allowed_exec``: the answer
@@ -485,6 +492,8 @@ def evaluate_draft(
         return SshConfigDraftEvaluation(
             pending_exec=pending, **base
         )
+    if commands and not execute:
+        return SshConfigDraftEvaluation(blocked_exec=commands, **base)
 
     # A file still open on Windows (a Match exec command that outlived ssh)
     # must not turn a finished evaluation into an error.
