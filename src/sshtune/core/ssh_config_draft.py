@@ -766,14 +766,17 @@ def _with_tag_evidence(
         winner = by_key.get(key)
         used_here = used_lines
         for number, state in list(states.items()):
-            if keyword_at.get(number) != key or state.state is SshConfigDraftLineState.INACTIVE:
+            if keyword_at.get(number) != key:
                 continue
-            if number in used_here:
+            if number in used_here:         # even in a block thought not to apply
                 states[number] = SshConfigDraftLine(
                     number, SshConfigDraftLineState.ACCUMULATED if collects
                     else SshConfigDraftLineState.APPLIED,
                 )
-            elif tagger.is_tagged("", number) or (first is not None and not collects):
+                continue
+            if state.state is SshConfigDraftLineState.INACTIVE:
+                continue
+            if tagger.is_tagged("", number) or (first is not None and not collects):
                 if state.state is SshConfigDraftLineState.SHADOWED and first is None:
                     continue            # beaten by a line the tags cannot see
                 decided = winner if winner is not None and not collects else None

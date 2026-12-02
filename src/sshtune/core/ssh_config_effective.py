@@ -396,7 +396,8 @@ def parse_openssh_config_errors(stderr: str) -> List[Dict[str, object]]:
 #: Options OpenSSH collects instead of keeping the first one: an earlier block
 #: adds to these and takes nothing away from the host's own lines.
 #: Not ``SetEnv``: since OpenSSH 8.7 its first line is used whole and every
-#: later one ignored (``SetEnv A=1`` then ``SetEnv B=2`` sets only A).
+#: later one ignored (``SetEnv A=1`` then ``SetEnv B=2`` sets only A). Nor
+#: ``PermitRemoteOpen``, the same.
 ACCUMULATING_DIRECTIVES = frozenset(
     {
         "identityfile",
@@ -405,7 +406,6 @@ ACCUMULATING_DIRECTIVES = frozenset(
         "remoteforward",
         "dynamicforward",
         "sendenv",
-        "permitremoteopen",
     }
 )
 

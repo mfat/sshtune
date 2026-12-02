@@ -60,7 +60,19 @@ _KINDS = {
     "bindaddress": "word",
     "setenv": "setenv",
     "sendenv": "env",
+    "permitremoteopen": "open",
+    # OpenSSH takes the last line of this one, in any block, applying or not.
+    "streamlocalbindmask": "mask",
+    # Read from every block, applying or not; one of few values each.
+    "syslogfacility": "choice",
 }
+#: The values a "choice" option's lines take, one per line, while they last.
+_CHOICES = {
+    "syslogfacility": ["DAEMON", "USER", "AUTH", "LOCAL0", "LOCAL1", "LOCAL2", "LOCAL3",
+                       "LOCAL4", "LOCAL5", "LOCAL6", "LOCAL7"],
+}
+_FIRST_CHOICE = 6000000
+_FIRST_MASK = 5000000
 #: Options a ``Match exec`` command's ``%`` tokens may expand (%p, %j, %C, %k).
 _IN_EXEC_TOKENS = frozenset({"port", "proxyjump", "hostkeyalias"})
 _FIRST_PORT = 40000
@@ -97,6 +109,8 @@ class Tagger:
     untagged: Set[str] = field(default_factory=set)
     _ports: int = _FIRST_PORT
     _count: int = 0
+    _masks: int = 0
+    _choices: Dict[str, int] = field(default_factory=dict)
 
     @classmethod
     def for_texts(cls, token: str, texts: Iterable[str], commands: Sequence[str]) -> "Tagger":
@@ -125,6 +139,17 @@ class Tagger:
 
     def _tag(self, key: str) -> Optional[Tuple[int, str]]:
         kind = _KINDS[key]
+        if kind == "mask":
+            if self._masks > 0o777:
+                return None
+            self._masks += 1
+            return _FIRST_MASK + self._masks - 1, f"0{self._masks - 1:o}"
+        if kind == "choice":
+            index = self._choices.get(key, 0)
+            if index >= len(_CHOICES[key]):
+                return None
+            self._choices[key] = index + 1
+            return _FIRST_CHOICE + index, _CHOICES[key][index]
         if kind in ("port", "forward"):
             if self._ports > _LAST_PORT:
                 return None
@@ -141,6 +166,8 @@ class Tagger:
             return number, f"/sshtune-tag-{self.token}/{number}"
         if kind == "word":
             return number, f"sshtune-tag-{self.token}-{number}"
+        if kind == "open":
+            return number, f"sshtune-tag-{self.token}-{number}:1"
         name = f"SSHTUNE_TAG_{self.token.upper()}_{number}"
         return number, (name + "=1" if kind == "setenv" else name)
 
@@ -189,6 +216,11 @@ class Tagger:
                 if kind in ("port", "forward", "number"):
                     first = re.match(r"\d+", value.strip())
                     ids = [int(first.group())] if first else []
+                elif kind == "mask":
+                    ids = [_FIRST_MASK + int(value.strip(), 8)] if value.strip().isdigit() else []
+                elif kind == "choice":
+                    upper = value.strip().upper()
+                    ids = [_FIRST_CHOICE + i for i, c in enumerate(_CHOICES[key]) if c == upper]
                 elif kind in ("setenv", "env"):
                     ids = [int(n) for n in env.findall(value)]
                 else:
