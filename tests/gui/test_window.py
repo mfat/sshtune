@@ -471,12 +471,15 @@ def _widest(widget, limit):
     found = []
     child = widget.get_first_child()
     while child is not None:
-        if child.get_visible():
+        if child.get_mapped():                  # on screen: not a hidden page
             found += _widest(child, limit)
         child = child.get_next_sibling()
     if found:
         return found
-    needed = widget.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+    try:
+        needed = widget.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+    except Exception:
+        return []
     if needed <= limit:
         return []
     text = ""
