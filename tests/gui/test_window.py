@@ -542,6 +542,13 @@ def test_no_page_needs_more_width_than_the_window_allows(gtk_app, tmp_path, open
     window.set_default_size(minimum, 700)
     # The narrow layout applies once the window is that narrow: wait for it,
     # and say so if this platform's window never shrinks.
+    if not wait(lambda: window.get_width() <= minimum, 2):
+        # GTK's Windows backend takes a new default size only when the
+        # window is shown (the runner kept it 1024 px wide): show it again.
+        window.set_visible(False)
+        pump(0.2)
+        window.set_default_size(minimum, 700)
+        window.present()
     assert wait(lambda: window.get_width() <= minimum, 5), (
         f"asked for {minimum} px, the window stays {window.get_width()} px wide "
         f"(maximized: {window.is_maximized()})"
