@@ -121,9 +121,11 @@ def test_each_port_has_its_own_answer(gtk_app, tmp_path, open_root, pump, wait, 
     expected = {"admin@web:22": "22", "admin@web:2222": "2222", "admin@web": "2000"}
     for target in targets + targets:            # the second round: from the cache
         window.check_host(target)
-        assert wait(lambda: window._evaluation is not None and window._evaluation.evaluated
+        # This question's answer: the window's first one (web, no user) has
+        # the same port as admin@web, and would satisfy a wait on the port.
+        assert wait(lambda: window._answer_ready() and window._evaluation is not None
+                    and window._evaluation.evaluated
                     and _port_of(window) == expected[target]), target
-        assert window._answer_ready()
         pump(0.2)
         assert _port_of(window) == expected[target], target
         window.effective.fill()
