@@ -533,8 +533,8 @@ def test_no_page_needs_more_width_than_the_window_allows(gtk_app, tmp_path, open
     )
     window = open_root(root)
     window.check_host("web")
-    pump(1.0)
-    assert window.banner.get_revealed()
+    assert wait(lambda: window.banner.get_revealed(), 5)
+    pump(0.5)
     minimum = acw._MIN_WIDTH
     assert window.get_size_request()[0] == minimum
     if window.is_maximized():
