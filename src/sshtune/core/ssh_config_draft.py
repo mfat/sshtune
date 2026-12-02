@@ -102,8 +102,10 @@ def _slot(setting: str, value: str = "") -> str:
     take a place decides it.
 
     ProxyJump and ProxyCommand share one, except ``ProxyJump none``: it
-    stops a later ProxyJump but not a later ProxyCommand (OpenSSH 10.2:
-    ``ProxyJump none`` then ``ProxyCommand nc %h %p`` uses ``nc``)."""
+    stops a later ProxyJump but not a later ProxyCommand (OpenSSH 9.6 and
+    10.2: ``ProxyJump none`` then ``ProxyCommand nc %h %p`` uses ``nc``;
+    macOS's 9.9p2 does not). This rule decides only where tags cannot:
+    otherwise the installed ssh's answer names the line."""
     if setting == "proxyjump" and _unquote(value).strip().lower() == "none":
         return "proxyjump"
     return _SHARED_SLOTS.get(setting, setting)

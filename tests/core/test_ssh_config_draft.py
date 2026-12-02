@@ -389,9 +389,23 @@ def test_only_the_first_setenv_line_is_used(tmp_path):
     assert [(s.key, s.line) for s in evaluation.sources if s.key == "setenv"] == [("setenv", 2)]
 
 
-def test_proxyjump_none_does_not_stop_a_later_proxycommand(tmp_path):
-    """ProxyJump and ProxyCommand share one place, first come first served,
-    but ``ProxyJump none`` only stops a later ProxyJump."""
+def _proxyjump_none_stops_proxycommand(tmp_path) -> bool:
+    """What this ssh does: OpenSSH 9.6 and 10.2 use a ProxyCommand after
+    ``ProxyJump none``; macOS's 9.9p2 does not."""
+    config = tmp_path / "probe_config"
+    config.write_text("ProxyJump none\nProxyCommand nc %h %p\n")
+    out = subprocess.run(["ssh", "-F", str(config), "-G", "web1"], capture_output=True,
+                         text=True, stdin=subprocess.DEVNULL).stdout
+    return "proxycommand nc %h %p" not in out.lower()
+
+
+def test_proxyjump_none_and_a_later_proxycommand(tmp_path):
+    """ProxyJump and ProxyCommand share one place, first come first served.
+    Whether ``ProxyJump none`` takes it differs between OpenSSH versions:
+    the evaluation follows the installed ssh (its tags say which line it
+    used)."""
+    _as_user_folder(tmp_path)
+    stops = _proxyjump_none_stops_proxycommand(tmp_path)
     evaluation = _isolated(tmp_path, """\
         Host web1
             ProxyJump none
@@ -400,12 +414,16 @@ def test_proxyjump_none_does_not_stop_a_later_proxycommand(tmp_path):
             ProxyCommand nc %h %p
         """)
     lines = {line.line: line for line in evaluation.lines}
-    assert dict(_pairs(evaluation))["proxycommand"] == "nc %h %p"
     assert lines[2].state is SshConfigDraftLineState.APPLIED
     assert lines[4].state is SshConfigDraftLineState.SHADOWED
     assert lines[4].decided_line == 2
-    assert lines[5].state is SshConfigDraftLineState.APPLIED
-    assert ("proxycommand", 5) in [(s.key, s.line) for s in evaluation.sources]
+    if stops:
+        assert "proxycommand" not in dict(_pairs(evaluation))
+        assert lines[5].state is SshConfigDraftLineState.SHADOWED
+    else:
+        assert dict(_pairs(evaluation))["proxycommand"] == "nc %h %p"
+        assert lines[5].state is SshConfigDraftLineState.APPLIED
+        assert ("proxycommand", 5) in [(s.key, s.line) for s in evaluation.sources]
 
     evaluation = _isolated(tmp_path, """\
         Host web1
@@ -464,8 +482,12 @@ def test_openssh_names_the_lines_not_the_rules(tmp_path, monkeypatch):
     sources = {s.key: (s.line, s.inferred) for s in evaluation.sources}
     assert lines[2].state is SshConfigDraftLineState.APPLIED
     assert lines[6].state is SshConfigDraftLineState.SHADOWED and lines[6].decided_line == 2
-    assert lines[7].state is SshConfigDraftLineState.APPLIED
-    assert sources["setenv"] == (2, False) and sources["proxycommand"] == (7, False)
+    assert sources["setenv"] == (2, False)
+    if _proxyjump_none_stops_proxycommand(tmp_path):        # macOS's 9.9p2
+        assert lines[7].state is SshConfigDraftLineState.SHADOWED
+    else:
+        assert lines[7].state is SshConfigDraftLineState.APPLIED
+        assert sources["proxycommand"] == (7, False)
     # The same value on two lines: OpenSSH's tag says which one.
     assert sources["port"] == (4, False)
     assert lines[8].state is SshConfigDraftLineState.SHADOWED and lines[8].decided_line == 4
