@@ -463,6 +463,33 @@ def test_a_new_folder_an_include_names_is_watched(gtk_app, tmp_path, open_root, 
 
 # -- #10: the window is never narrower than what it shows ---------------------------
 
+def _widest(widget, limit):
+    """The innermost widgets that alone need more than *limit* pixels, with
+    their text: what to fix when a page is too wide."""
+    from gi.repository import Gtk
+
+    found = []
+    child = widget.get_first_child()
+    while child is not None:
+        if child.get_visible():
+            found += _widest(child, limit)
+        child = child.get_next_sibling()
+    if found:
+        return found
+    needed = widget.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+    if needed <= limit:
+        return []
+    text = ""
+    for getter in ("get_label", "get_text", "get_title", "get_subtitle"):
+        if hasattr(widget, getter):
+            try:
+                text = getter + "=" + repr((getattr(widget, getter)() or "")[:120])
+                break
+            except TypeError:
+                pass
+    return [(type(widget).__name__, needed, text)]
+
+
 def test_no_page_needs_more_width_than_the_window_allows(gtk_app, tmp_path, open_root,
                                                          pump, wait):
     from gi.repository import Gtk
@@ -492,7 +519,8 @@ def test_no_page_needs_more_width_than_the_window_allows(gtk_app, tmp_path, open
             window.show_page(page)
             pump(0.3)
             needed = window.get_content().measure(Gtk.Orientation.HORIZONTAL, -1)[0]
-            assert needed <= minimum, (page, block.patterns, needed)
+            assert needed <= minimum, (page, block.patterns, needed,
+                                       _widest(window.get_content(), minimum))
     window.set_default_size(300, 700)                # asked narrower: not given
     pump(0.6)
     content = window.get_content()
