@@ -5,7 +5,7 @@ import argparse
 import logging
 import os
 import sys
-from gettext import gettext as _
+from gettext import gettext as _, ngettext
 from typing import List, Optional
 
 import gi
@@ -19,6 +19,7 @@ from . import __version__, i18n  # noqa: E402
 from .backend import LocalBackend  # noqa: E402
 from .core.store import display_name  # noqa: E402
 from .core.trust import root_key  # noqa: E402
+from .errors import SshtuneError  # noqa: E402
 from .gtk import connection_test_messages as messages  # noqa: E402
 from .gtk.advanced_config_window import AdvancedConfigWindow  # noqa: E402
 from .gtk.terminal_support import terminal_module  # noqa: E402
@@ -51,6 +52,9 @@ class EditorWindow(AdvancedConfigWindow):
         allowed = Gio.SimpleAction.new("allowed-commands", None)
         allowed.connect("activate", lambda *_a: self.show_allowed_commands())
         actions.add_action(allowed)
+        versions = Gio.SimpleAction.new("earlier-versions", None)
+        versions.connect("activate", lambda *_a: self.show_earlier_versions())
+        actions.add_action(versions)
         for name, mode in (("quick-check", "quick"), ("test-terminal", "terminal")):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda *_a, m=mode: self.start_test(m))
@@ -103,6 +107,57 @@ class EditorWindow(AdvancedConfigWindow):
             title = "• " + title
         if self.get_title() != title:
             self.set_title(title)
+
+    # -- Earlier Versions ----------------------------------------------------
+
+    def show_earlier_versions(self) -> Adw.Dialog:
+        """The versions of the file on screen that saves replaced, newest
+        first; one restored comes back as an unsaved draft."""
+        dialog = Adw.Dialog(title=_("Earlier Versions"), content_width=520)
+        toolbar = Adw.ToolbarView()
+        toolbar.add_top_bar(Adw.HeaderBar())
+        page = Adw.PreferencesPage()
+        group = Adw.PreferencesGroup(description=GLib.markup_escape_text(_(
+            "Each save keeps the version it replaces. A version restored opens "
+            "as unsaved changes: look it over, then save it, or undo."
+        )))
+        page.add(group)
+        toolbar.set_content(page)
+        dialog.set_child(toolbar)
+        try:
+            versions = self._client.store.list_backups(self._file)
+        except SshtuneError:
+            versions = None
+        if not versions:
+            group.add(Adw.ActionRow(title=GLib.markup_escape_text(
+                _("No earlier versions of this file were kept.") if versions is not None
+                else _("The earlier versions could not be read.")
+            )))
+        for version in versions or ():
+            when = GLib.DateTime.new_from_unix_local(int(version.saved))
+            row = Adw.ActionRow(
+                title=when.format("%x %X") if when is not None else version.id,
+                subtitle=ngettext("{count} byte", "{count} bytes", version.size).format(
+                    count=version.size),
+            )
+            restore = Gtk.Button(label=_("Restore"), valign=Gtk.Align.CENTER)
+            restore.connect("clicked", lambda _b, v=version: chosen(v))
+            row.add_suffix(restore)
+            group.add(row)
+
+        def chosen(version) -> None:
+            try:
+                text = self._client.store.backup_text(version)
+            except SshtuneError:
+                self._toasts.add_toast(Adw.Toast.new(
+                    _("The earlier version could not be read.")
+                ))
+                return
+            dialog.close()
+            self.restore_version(text)
+
+        dialog.present(self)
+        return dialog
 
     # -- Allowed Commands ----------------------------------------------------
 
@@ -197,6 +252,7 @@ class SshtuneApplication(Adw.Application):
         self.main_menu.append_section(None, files)
         self.main_menu.append_section(_("Recent"), self._recent_section)
         trust = Gio.Menu()
+        trust.append(_("Earlier Versions…"), "win.earlier-versions")
         trust.append(_("Allowed Commands…"), "win.allowed-commands")
         self.main_menu.append_section(None, trust)
         about = Gio.Menu()

@@ -24,6 +24,7 @@ from ..models import SshConfigFileRef, SshConfigText
 from ..platform.fs import fsync_directory, makedirs_private
 from ..platform import flatpak
 from ..platform.paths import include_base_dir
+from .backups import Backup, BackupError, BackupStore
 from .ssh_config_document import include_patterns, split_config_lines
 
 logger = logging.getLogger(__name__)
@@ -308,9 +309,10 @@ def _atomic_write_text(
       (a swap mid-write aborts).
     - Existing-file metadata failure is an error; mode 0600 is used only for
       genuinely new files; an existing safe mode is preserved.
-    - Leaves no ``.bak`` copy behind: rollback restores from the bytes the
-      repository captured in memory, and a ``.bak`` would litter dotfiles
-      repositories that a linked config lives in.
+    - Leaves no ``.bak`` copy beside the file, which would litter dotfiles
+      repositories that a linked config lives in: :meth:`ConfigStore.replace_text`
+      keeps the previous bytes in sshtune's own data folder first
+      (:mod:`sshtune.core.backups`).
     - Flushes and ``fsync``s the temporary file, then the parent directory.
     - When *expected_bytes* is supplied, the target's current bytes must
       equal it immediately before replacement or a stale-state error is
@@ -459,8 +461,9 @@ class ConfigStore:
     ``Include``. Files are named to the editor as the store lists them
     (empty for the root); any other name is refused."""
 
-    def __init__(self, root_path: os.PathLike) -> None:
+    def __init__(self, root_path: os.PathLike, backups: Optional[BackupStore] = None) -> None:
         self.root_path = Path(os.path.abspath(os.path.expanduser(str(root_path))))
+        self.backups = backups if backups is not None else BackupStore()
 
     def config_files(self) -> List[Path]:
         files = [Path(item) for item in _resolve_config_files(self.root_path)]
@@ -510,9 +513,42 @@ class ConfigStore:
         )
 
     def replace_text(self, text: str, expected_revision: str, file: str = "") -> SshConfigText:
+        """Write *text* over *file*, if it is still at *expected_revision*.
+
+        The file's bytes as they were are kept first (:meth:`backups`): a
+        save that cannot keep them is not made (``BACKUP_FAILED``)."""
         target = self.config_file(file)
-        current = target.read_bytes() if target.exists() else None
+        if type(text) is not str:
+            raise TypeError("SSH configuration content must be exact text")
+        try:
+            current = target.read_bytes() if target.exists() else None
+            mode = stat.S_IMODE(os.stat(target).st_mode) if current is not None else 0
+        except OSError as exc:
+            raise _store_error("The connection configuration could not be saved") from exc
         if (self.revision() or "empty") != expected_revision:
             raise _stale_error()
+        if current is not None and current != text.encode("utf-8"):
+            try:
+                self.backups.save(target, current, mode)
+            except BackupError as exc:
+                logger.warning("Not saving the SSH config: no backup could be made (%s)", exc)
+                raise SshtuneError(
+                    ErrorCode.BACKUP_FAILED,
+                    "The previous version could not be kept, so nothing was saved",
+                ) from exc
         _atomic_write_text(target, text, expected_bytes=current)
         return self.get_text(file)
+
+    def list_backups(self, file: str = "") -> List[Backup]:
+        """The kept earlier versions of *file*, newest first."""
+        try:
+            return self.backups.list(self.config_file(file))
+        except BackupError as exc:
+            raise _config_error("The earlier versions could not be read") from exc
+
+    def backup_text(self, backup: Backup) -> str:
+        """The text of an earlier version, to be restored as a draft."""
+        try:
+            return self.backups.read(backup).decode("utf-8")
+        except (BackupError, UnicodeError) as exc:
+            raise _config_error("The earlier version could not be read") from exc

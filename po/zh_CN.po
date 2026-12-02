@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sshtune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 13:46+0330\n"
+"POT-Creation-Date: 2026-12-02 13:51+0330\n"
 "PO-Revision-Date: 2026-09-05 11:35+0330\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -65,83 +65,117 @@ msgstr "在您允许之前，配置能运行的任何东西都不会运行"
 msgid "A Host block and the configuration it belongs to"
 msgstr "一个 Host 块及其所属的配置"
 
-#: src/sshtune/app.py:68
+#: src/sshtune/app.py:72
 msgid "Main Menu"
 msgstr "主菜单"
 
-#: src/sshtune/app.py:74
+#: src/sshtune/app.py:78
 msgid "Quick Check"
 msgstr "快速检查"
 
-#: src/sshtune/app.py:75
+#: src/sshtune/app.py:79
 msgid "Test Terminal"
 msgstr "测试终端"
 
-#: src/sshtune/app.py:77
+#: src/sshtune/app.py:81
 msgid "Test"
 msgstr "测试"
 
-#: src/sshtune/app.py:78
+#: src/sshtune/app.py:82
 msgid "Connect to the host being checked, with this draft"
 msgstr "使用此草稿连接到正在检查的主机"
 
-#: src/sshtune/app.py:112
+#: src/sshtune/app.py:116
+msgid "Earlier Versions"
+msgstr "早期版本"
+
+#: src/sshtune/app.py:121
+msgid "Each save keeps the version it replaces. A version restored opens as unsaved changes: look it over, then save it, or undo."
+msgstr "每次保存都会保留被替换的版本。恢复的版本会作为未保存的更改打开：检查后保存，或撤销。"
+
+#: src/sshtune/app.py:133
+msgid "No earlier versions of this file were kept."
+msgstr "未保留此文件的早期版本。"
+
+#: src/sshtune/app.py:134
+msgid "The earlier versions could not be read."
+msgstr "无法读取早期版本列表。"
+
+#: src/sshtune/app.py:140
+#, python-brace-format
+msgid "{count} byte"
+msgid_plural "{count} bytes"
+msgstr[0] "{count} 字节"
+
+#: src/sshtune/app.py:143
+msgid "Restore"
+msgstr "恢复"
+
+#: src/sshtune/app.py:153
+msgid "The earlier version could not be read."
+msgstr "无法读取该早期版本。"
+
+#: src/sshtune/app.py:167
 msgid "Allowed Commands"
 msgstr "已允许的命令"
 
-#: src/sshtune/app.py:118
+#: src/sshtune/app.py:173
 msgid "Commands this configuration runs when OpenSSH reads it (Match exec), allowed word for word. A command taken back is asked about again before it runs."
 msgstr "此配置在 OpenSSH 读取它时运行的命令（Match exec），逐字允许。收回的命令在运行前会再次询问。"
 
-#: src/sshtune/app.py:135
+#: src/sshtune/app.py:190
 msgid "No commands are allowed for this configuration."
 msgstr "此配置没有已允许的命令。"
 
-#: src/sshtune/app.py:146
+#: src/sshtune/app.py:201
 msgid "Take Back"
 msgstr "收回"
 
-#: src/sshtune/app.py:195
+#: src/sshtune/app.py:250
 msgid "Open…"
 msgstr "打开…"
 
-#: src/sshtune/app.py:196
+#: src/sshtune/app.py:251
 msgid "Open ~/.ssh/config"
 msgstr "打开 ~/.ssh/config"
 
-#: src/sshtune/app.py:198
+#: src/sshtune/app.py:253
 msgid "Recent"
 msgstr "最近"
 
-#: src/sshtune/app.py:200
+#: src/sshtune/app.py:255
+msgid "Earlier Versions…"
+msgstr "早期版本…"
+
+#: src/sshtune/app.py:256
 msgid "Allowed Commands…"
 msgstr "已允许的命令…"
 
-#: src/sshtune/app.py:203
+#: src/sshtune/app.py:259
 msgid "About sshtune"
 msgstr "关于 sshtune"
 
-#: src/sshtune/app.py:204
+#: src/sshtune/app.py:260
 msgid "Quit"
 msgstr "退出"
 
-#: src/sshtune/app.py:268
+#: src/sshtune/app.py:324
 msgid "Open SSH Configuration"
 msgstr "打开 SSH 配置"
 
-#: src/sshtune/app.py:294 src/sshtune/app.py:303
+#: src/sshtune/app.py:350 src/sshtune/app.py:359
 msgid "Edit, inspect and test OpenSSH client configuration."
 msgstr "编辑、检查和测试 OpenSSH 客户端配置。"
 
-#: src/sshtune/app.py:304
+#: src/sshtune/app.py:360
 msgid "Also: sshtune check HOST, sshtune lint (see --help of each)."
 msgstr "另有：sshtune check HOST、sshtune lint（各自参见 --help）。"
 
-#: src/sshtune/app.py:308
+#: src/sshtune/app.py:364
 msgid "configuration file to open (default: ~/.ssh/config)"
 msgstr "要打开的配置文件（默认：~/.ssh/config）"
 
-#: src/sshtune/app.py:310
+#: src/sshtune/app.py:366
 msgid "log debug messages"
 msgstr "记录调试消息"
 
@@ -795,7 +829,7 @@ msgid "No problems found"
 msgstr "未发现问题"
 
 #: src/sshtune/gtk/advanced_config_raw_view.py:71
-#: src/sshtune/gtk/advanced_config_window.py:1147
+#: src/sshtune/gtk/advanced_config_window.py:1165
 msgid "Discard"
 msgstr "放弃"
 
@@ -978,7 +1012,7 @@ msgstr "移除"
 #: src/sshtune/gtk/advanced_config_structured_view.py:1134
 #: src/sshtune/gtk/advanced_config_window.py:792
 #: src/sshtune/gtk/advanced_config_window.py:889
-#: src/sshtune/gtk/advanced_config_window.py:1146
+#: src/sshtune/gtk/advanced_config_window.py:1164
 msgid "Cancel"
 msgstr "取消"
 
@@ -1028,19 +1062,19 @@ msgid "The SSH configuration could not be read."
 msgstr "无法读取 SSH 配置。"
 
 #: src/sshtune/gtk/advanced_config_window.py:636
-#: src/sshtune/gtk/advanced_config_window.py:939
+#: src/sshtune/gtk/advanced_config_window.py:957
 msgid "This SSH configuration is read-only: changes cannot be saved."
 msgstr "此 SSH 配置为只读：无法保存更改。"
 
 #: src/sshtune/gtk/advanced_config_window.py:688
-#: src/sshtune/gtk/advanced_config_window.py:931
+#: src/sshtune/gtk/advanced_config_window.py:943
 msgid "The SSH configuration changed on disk since it was opened."
 msgstr "SSH 配置自打开以来已在磁盘上发生更改。"
 
 #. Through the menu's Reload: it asks before dropping the
 #. draft this save was meant to keep.
 #: src/sshtune/gtk/advanced_config_window.py:689
-#: src/sshtune/gtk/advanced_config_window.py:934
+#: src/sshtune/gtk/advanced_config_window.py:946
 msgid "Reload"
 msgstr "重新载入"
 
@@ -1092,76 +1126,85 @@ msgstr "OpenSSH 接受此配置，但不会使用这些文件："
 msgid "Save Anyway"
 msgstr "仍然保存"
 
-#: src/sshtune/gtk/advanced_config_window.py:944
-msgid "The SSH configuration could not be saved."
-msgstr "无法保存 SSH 配置。"
+#: src/sshtune/gtk/advanced_config_window.py:927
+msgid "Earlier version restored. Save to keep it."
+msgstr "已恢复早期版本。保存以保留它。"
 
-#: src/sshtune/gtk/advanced_config_window.py:944
+#: src/sshtune/gtk/advanced_config_window.py:950
+msgid "Not saved: the previous version could not be kept as a backup, so the file was left as it was."
+msgstr "未保存：无法将先前版本保留为备份，因此文件保持原样。"
+
+#: src/sshtune/gtk/advanced_config_window.py:952
+#: src/sshtune/gtk/advanced_config_window.py:962
 msgid "Dismiss"
 msgstr "忽略"
 
+#: src/sshtune/gtk/advanced_config_window.py:962
+msgid "The SSH configuration could not be saved."
+msgstr "无法保存 SSH 配置。"
+
 #. an earlier failure is history
-#: src/sshtune/gtk/advanced_config_window.py:951
+#: src/sshtune/gtk/advanced_config_window.py:969
 msgid "SSH configuration saved"
 msgstr "SSH 配置已保存"
 
-#: src/sshtune/gtk/advanced_config_window.py:1106
+#: src/sshtune/gtk/advanced_config_window.py:1124
 #, python-brace-format
 msgid "No Host block names “{host}” in this file."
 msgstr "此文件中没有 Host 块指明“{host}”。"
 
-#: src/sshtune/gtk/advanced_config_window.py:1143
+#: src/sshtune/gtk/advanced_config_window.py:1161
 msgid "Discard unsaved changes?"
 msgstr "放弃未保存的更改？"
 
-#: src/sshtune/gtk/advanced_config_window.py:1144
+#: src/sshtune/gtk/advanced_config_window.py:1162
 msgid "The changes made here have not been saved to the SSH configuration."
 msgstr "此处所做的更改尚未保存到 SSH 配置。"
 
-#: src/sshtune/gtk/advanced_config_window.py:1277
+#: src/sshtune/gtk/advanced_config_window.py:1295
 msgid "Global options must stay above every Host and Match block: OpenSSH reads an option below a Host line as that host's."
 msgstr "全局选项必须位于所有 Host 和 Match 块之上：OpenSSH 会把 Host 行下方的选项当作该主机的选项。"
 
-#: src/sshtune/gtk/advanced_config_window.py:1282
+#: src/sshtune/gtk/advanced_config_window.py:1300
 msgid "These host patterns contain quotes or commas, which a Match line reads differently. Change the line in the Raw view."
 msgstr "这些主机模式包含引号或逗号，Match 行会以不同方式读取它们。请在“原始”视图中修改该行。"
 
-#: src/sshtune/gtk/advanced_config_window.py:1287
+#: src/sshtune/gtk/advanced_config_window.py:1305
 msgid "Match host checks the name after HostName has replaced it, which a Host block cannot do. Use Match originalhost to check the name as typed."
 msgstr "Match host 检查的是被 HostName 替换后的名称，Host 块无法做到这一点。请使用 Match originalhost 来检查输入时的名称。"
 
-#: src/sshtune/gtk/advanced_config_window.py:1293
+#: src/sshtune/gtk/advanced_config_window.py:1311
 msgid "This Match block checks more than the host name, so it cannot become a Host block without applying to different connections."
 msgstr "此 Match 块检查的不只是主机名，因此无法在不改变其适用连接的情况下转换为 Host 块。"
 
-#: src/sshtune/gtk/advanced_config_window.py:1298
+#: src/sshtune/gtk/advanced_config_window.py:1316
 msgid "These host names contain capital letters. A Host line matches them exactly, but a Match line ignores case, so the block would apply to different connections. Change the line in the Raw view."
 msgstr "这些主机名包含大写字母。Host 行会精确匹配它们，而 Match 行忽略大小写，因此该块会作用于不同的连接。请在“原始”视图中修改该行。"
 
-#: src/sshtune/gtk/advanced_config_window.py:1413
+#: src/sshtune/gtk/advanced_config_window.py:1431
 msgid "Choose a Key File"
 msgstr "选择密钥文件"
 
-#: src/sshtune/gtk/advanced_config_window.py:1444
+#: src/sshtune/gtk/advanced_config_window.py:1462
 #, python-brace-format
 msgid "Only you can read {path} now."
 msgstr "现在只有您可以读取 {path}。"
 
-#: src/sshtune/gtk/advanced_config_window.py:1446
+#: src/sshtune/gtk/advanced_config_window.py:1464
 #, python-brace-format
 msgid "The permissions of {path} could not be changed."
 msgstr "无法更改 {path} 的权限。"
 
-#: src/sshtune/gtk/advanced_config_window.py:1724
+#: src/sshtune/gtk/advanced_config_window.py:1742
 msgid "Back"
 msgstr "返回"
 
-#: src/sshtune/gtk/advanced_config_window.py:1908
+#: src/sshtune/gtk/advanced_config_window.py:1926
 msgid "OpenSSH could not be asked about this configuration."
 msgstr "无法就此配置询问 OpenSSH。"
 
-#: src/sshtune/gtk/advanced_config_window.py:2227
-#: src/sshtune/gtk/advanced_config_window.py:2240
+#: src/sshtune/gtk/advanced_config_window.py:2245
+#: src/sshtune/gtk/advanced_config_window.py:2258
 msgid "Advanced Configuration"
 msgstr "高级配置"
 

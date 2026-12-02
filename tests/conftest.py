@@ -17,3 +17,10 @@ def _tmp_path_without_owner_rights(request):
 
         drop_owner_rights(request.getfixturevalue("tmp_path"))
     yield
+
+
+@pytest.fixture(autouse=True)
+def _private_data_folder(tmp_path_factory, monkeypatch):
+    """Backups and other data a test makes go to a folder of its own,
+    never the user's."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path_factory.mktemp("xdg-data")))

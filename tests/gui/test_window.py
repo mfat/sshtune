@@ -335,3 +335,76 @@ def test_an_edit_during_the_save_check_is_not_lost(gtk_app, tmp_path, open_root,
     assert _saved(root, wait, "2299")
     assert wait(lambda: not window._saving)
     assert "2333" in window.editor.text and window.dirty
+
+
+# -- #14: earlier versions -----------------------------------------------------------
+
+def _set_port(window, port):
+    block = next(b for b in window.editor.blocks if b.patterns.strip() == "web")
+    window.editor.set_option(block.options[0].uid, "value", port)
+    window.editor.commit_typing()
+    window._after_structure()
+
+
+def _save_now(window, wait):
+    window.save()
+    assert wait(lambda: not window._saving and not window.dirty)
+
+
+def test_an_earlier_version_comes_back_as_a_draft(gtk_app, tmp_path, open_root, pump, wait):
+    root = tmp_path / "config"
+    root.write_text("Host web\n    Port 22\n")
+    window = open_root(root)
+    _set_port(window, "2201")
+    _save_now(window, wait)
+    _set_port(window, "2202")
+    _save_now(window, wait)
+    versions = window._client.store.list_backups()
+    assert [window._client.store.backup_text(v) for v in versions] == [
+        "Host web\n    Port 2201\n", "Host web\n    Port 22\n"]
+
+    dialog = window.show_earlier_versions()
+    pump(0.3)
+    window.restore_version(window._client.store.backup_text(versions[-1]))
+    dialog.close()
+    assert window.editor.text == "Host web\n    Port 22\n" and window.dirty
+    assert "2202" in root.read_text()                   # nothing written yet
+    window.undo()
+    assert "2202" in window.editor.text                 # undo brings it back
+    window.redo()
+    _save_now(window, wait)
+    assert root.read_text() == "Host web\n    Port 22\n"
+    assert len(window._client.store.list_backups()) == 3   # 2202 kept in turn
+
+
+def test_versions_are_there_after_a_restart(gtk_app, tmp_path, open_root, pump, wait):
+    root = tmp_path / "config"
+    root.write_text("Host web\n    Port 22\n")
+    window = open_root(root)
+    _set_port(window, "2201")
+    _save_now(window, wait)
+    window._closing = True
+    window.destroy()
+    pump(0.3)
+    again = open_root(root)
+    [version] = again._client.store.list_backups()
+    assert again._client.store.backup_text(version) == "Host web\n    Port 22\n"
+
+
+def test_no_backup_no_save(gtk_app, tmp_path, open_root, pump, wait, monkeypatch):
+    from sshtune.core.backups import BackupError
+
+    root = tmp_path / "config"
+    root.write_text("Host web\n    Port 22\n")
+    window = open_root(root)
+
+    def fail(*_args, **_kwargs):
+        raise BackupError("no space")
+
+    monkeypatch.setattr(window._client.store.backups, "save", fail)
+    _set_port(window, "2201")
+    window.save()
+    assert wait(lambda: not window._saving)
+    assert wait(lambda: window.file_banner.get_revealed())
+    assert "backup" in window.file_banner.get_title()
+    assert root.read_text() == "Host web\n    Port 22\n" and window.dirty

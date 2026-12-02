@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sshtune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 13:46+0330\n"
+"POT-Creation-Date: 2026-12-02 13:51+0330\n"
 "PO-Revision-Date: 2026-09-06 00:57+0330\n"
 "Last-Translator: mFat <newmfat@gmail.com>\n"
 "Language-Team: Persian\n"
@@ -67,83 +67,118 @@ msgstr "هیچ چیزی که یک پیکربندی می‌تواند اجرا ک
 msgid "A Host block and the configuration it belongs to"
 msgstr "یک بلوک Host و پیکربندی‌ای که به آن تعلق دارد"
 
-#: src/sshtune/app.py:68
+#: src/sshtune/app.py:72
 msgid "Main Menu"
 msgstr "منوی اصلی"
 
-#: src/sshtune/app.py:74
+#: src/sshtune/app.py:78
 msgid "Quick Check"
 msgstr "بررسی سریع"
 
-#: src/sshtune/app.py:75
+#: src/sshtune/app.py:79
 msgid "Test Terminal"
 msgstr "ترمینال آزمایشی"
 
-#: src/sshtune/app.py:77
+#: src/sshtune/app.py:81
 msgid "Test"
 msgstr "آزمایش"
 
-#: src/sshtune/app.py:78
+#: src/sshtune/app.py:82
 msgid "Connect to the host being checked, with this draft"
 msgstr "اتصال به میزبانِ در حال بررسی، با این پیش‌نویس"
 
-#: src/sshtune/app.py:112
+#: src/sshtune/app.py:116
+msgid "Earlier Versions"
+msgstr "نسخه‌های پیشین"
+
+#: src/sshtune/app.py:121
+msgid "Each save keeps the version it replaces. A version restored opens as unsaved changes: look it over, then save it, or undo."
+msgstr "هر ذخیره نسخه‌ای را که جایگزین می‌کند نگه می‌دارد. نسخهٔ بازگردانده‌شده به‌صورت تغییرات ذخیره‌نشده باز می‌شود: آن را بررسی کنید، سپس ذخیره یا واگرد کنید."
+
+#: src/sshtune/app.py:133
+msgid "No earlier versions of this file were kept."
+msgstr "هیچ نسخهٔ پیشینی از این پرونده نگه داشته نشده است."
+
+#: src/sshtune/app.py:134
+msgid "The earlier versions could not be read."
+msgstr "نسخه‌های پیشین خوانده نشدند."
+
+#: src/sshtune/app.py:140
+#, python-brace-format
+msgid "{count} byte"
+msgid_plural "{count} bytes"
+msgstr[0] "{count} بایت"
+msgstr[1] "{count} بایت"
+
+#: src/sshtune/app.py:143
+msgid "Restore"
+msgstr "بازگردانی"
+
+#: src/sshtune/app.py:153
+msgid "The earlier version could not be read."
+msgstr "نسخهٔ پیشین خوانده نشد."
+
+#: src/sshtune/app.py:167
 msgid "Allowed Commands"
 msgstr "فرمان‌های مجاز"
 
-#: src/sshtune/app.py:118
+#: src/sshtune/app.py:173
 msgid "Commands this configuration runs when OpenSSH reads it (Match exec), allowed word for word. A command taken back is asked about again before it runs."
 msgstr "فرمان‌هایی که این پیکربندی هنگام خوانده شدن توسط OpenSSH اجرا می‌کند (Match exec)، که کلمه به کلمه مجاز شده‌اند. برای فرمانی که اجازه‌اش پس گرفته شود، پیش از اجرا دوباره پرسیده می‌شود."
 
-#: src/sshtune/app.py:135
+#: src/sshtune/app.py:190
 msgid "No commands are allowed for this configuration."
 msgstr "هیچ فرمانی برای این پیکربندی مجاز نیست."
 
-#: src/sshtune/app.py:146
+#: src/sshtune/app.py:201
 msgid "Take Back"
 msgstr "پس گرفتن"
 
-#: src/sshtune/app.py:195
+#: src/sshtune/app.py:250
 msgid "Open…"
 msgstr "باز کردن…"
 
-#: src/sshtune/app.py:196
+#: src/sshtune/app.py:251
 msgid "Open ~/.ssh/config"
 msgstr "باز کردن ~/.ssh/config"
 
-#: src/sshtune/app.py:198
+#: src/sshtune/app.py:253
 msgid "Recent"
 msgstr "اخیر"
 
-#: src/sshtune/app.py:200
+#: src/sshtune/app.py:255
+msgid "Earlier Versions…"
+msgstr "نسخه‌های پیشین…"
+
+#: src/sshtune/app.py:256
 msgid "Allowed Commands…"
 msgstr "فرمان‌های مجاز…"
 
-#: src/sshtune/app.py:203
+#: src/sshtune/app.py:259
 msgid "About sshtune"
 msgstr "درباره sshtune"
 
-#: src/sshtune/app.py:204
+#: src/sshtune/app.py:260
 msgid "Quit"
 msgstr "خروج"
 
-#: src/sshtune/app.py:268
+#: src/sshtune/app.py:324
 msgid "Open SSH Configuration"
 msgstr "باز کردن پیکربندی SSH"
 
-#: src/sshtune/app.py:294 src/sshtune/app.py:303
+#: src/sshtune/app.py:350 src/sshtune/app.py:359
 msgid "Edit, inspect and test OpenSSH client configuration."
 msgstr "ویرایش، بررسی و آزمایش پیکربندی کلاینت OpenSSH."
 
-#: src/sshtune/app.py:304
+#: src/sshtune/app.py:360
 msgid "Also: sshtune check HOST, sshtune lint (see --help of each)."
 msgstr "همچنین: sshtune check HOST و sshtune lint (راهنمای هر کدام را با --help ببینید)."
 
-#: src/sshtune/app.py:308
+#: src/sshtune/app.py:364
 msgid "configuration file to open (default: ~/.ssh/config)"
 msgstr "فایل پیکربندی برای باز کردن (پیش‌فرض: ~/.ssh/config)"
 
-#: src/sshtune/app.py:310
+#: src/sshtune/app.py:366
 msgid "log debug messages"
 msgstr "ثبت پیام‌های اشکال‌زدایی"
 
@@ -813,7 +848,7 @@ msgid "No problems found"
 msgstr "مشکلی پیدا نشد"
 
 #: src/sshtune/gtk/advanced_config_raw_view.py:71
-#: src/sshtune/gtk/advanced_config_window.py:1147
+#: src/sshtune/gtk/advanced_config_window.py:1165
 msgid "Discard"
 msgstr "دور انداختن"
 
@@ -997,7 +1032,7 @@ msgstr "حذف کنید"
 #: src/sshtune/gtk/advanced_config_structured_view.py:1134
 #: src/sshtune/gtk/advanced_config_window.py:792
 #: src/sshtune/gtk/advanced_config_window.py:889
-#: src/sshtune/gtk/advanced_config_window.py:1146
+#: src/sshtune/gtk/advanced_config_window.py:1164
 msgid "Cancel"
 msgstr "لغو کنید"
 
@@ -1047,19 +1082,19 @@ msgid "The SSH configuration could not be read."
 msgstr "پیکربندی SSH خوانده نشد."
 
 #: src/sshtune/gtk/advanced_config_window.py:636
-#: src/sshtune/gtk/advanced_config_window.py:939
+#: src/sshtune/gtk/advanced_config_window.py:957
 msgid "This SSH configuration is read-only: changes cannot be saved."
 msgstr "این پیکربندی SSH فقط‌خواندنی است: تغییرات ذخیره نمی‌شوند."
 
 #: src/sshtune/gtk/advanced_config_window.py:688
-#: src/sshtune/gtk/advanced_config_window.py:931
+#: src/sshtune/gtk/advanced_config_window.py:943
 msgid "The SSH configuration changed on disk since it was opened."
 msgstr "پیکربندی SSH از زمان باز شدن روی دیسک تغییر کرده است."
 
 #. Through the menu's Reload: it asks before dropping the
 #. draft this save was meant to keep.
 #: src/sshtune/gtk/advanced_config_window.py:689
-#: src/sshtune/gtk/advanced_config_window.py:934
+#: src/sshtune/gtk/advanced_config_window.py:946
 msgid "Reload"
 msgstr "بارگذاری مجدد"
 
@@ -1111,76 +1146,85 @@ msgstr "OpenSSH این پیکربندی را می‌پذیرد، اما این �
 msgid "Save Anyway"
 msgstr "در هر صورت ذخیره شود"
 
-#: src/sshtune/gtk/advanced_config_window.py:944
-msgid "The SSH configuration could not be saved."
-msgstr "پیکربندی SSH ذخیره نشد."
+#: src/sshtune/gtk/advanced_config_window.py:927
+msgid "Earlier version restored. Save to keep it."
+msgstr "نسخهٔ پیشین بازگردانده شد. برای نگه داشتن، ذخیره کنید."
 
-#: src/sshtune/gtk/advanced_config_window.py:944
+#: src/sshtune/gtk/advanced_config_window.py:950
+msgid "Not saved: the previous version could not be kept as a backup, so the file was left as it was."
+msgstr "ذخیره نشد: نسخهٔ قبلی به‌عنوان پشتیبان نگه داشته نشد، پس پرونده دست‌نخورده ماند."
+
+#: src/sshtune/gtk/advanced_config_window.py:952
+#: src/sshtune/gtk/advanced_config_window.py:962
 msgid "Dismiss"
 msgstr "بستن"
 
+#: src/sshtune/gtk/advanced_config_window.py:962
+msgid "The SSH configuration could not be saved."
+msgstr "پیکربندی SSH ذخیره نشد."
+
 #. an earlier failure is history
-#: src/sshtune/gtk/advanced_config_window.py:951
+#: src/sshtune/gtk/advanced_config_window.py:969
 msgid "SSH configuration saved"
 msgstr "پیکربندی SSH ذخیره شد"
 
-#: src/sshtune/gtk/advanced_config_window.py:1106
+#: src/sshtune/gtk/advanced_config_window.py:1124
 #, python-brace-format
 msgid "No Host block names “{host}” in this file."
 msgstr "هیچ بلوک Host در این پرونده «{host}» را نام نبرده است."
 
-#: src/sshtune/gtk/advanced_config_window.py:1143
+#: src/sshtune/gtk/advanced_config_window.py:1161
 msgid "Discard unsaved changes?"
 msgstr "تغییرات ذخیره‌نشده دور ریخته شود؟"
 
-#: src/sshtune/gtk/advanced_config_window.py:1144
+#: src/sshtune/gtk/advanced_config_window.py:1162
 msgid "The changes made here have not been saved to the SSH configuration."
 msgstr "تغییرهای انجام‌شده در این‌جا در پیکربندی SSH ذخیره نشده‌اند."
 
-#: src/sshtune/gtk/advanced_config_window.py:1277
+#: src/sshtune/gtk/advanced_config_window.py:1295
 msgid "Global options must stay above every Host and Match block: OpenSSH reads an option below a Host line as that host's."
 msgstr "گزینه‌های سراسری باید بالاتر از همهٔ بلوک‌های Host و Match بمانند: OpenSSH گزینه‌ای را که زیر یک خط Host باشد متعلق به همان میزبان می‌خواند."
 
-#: src/sshtune/gtk/advanced_config_window.py:1282
+#: src/sshtune/gtk/advanced_config_window.py:1300
 msgid "These host patterns contain quotes or commas, which a Match line reads differently. Change the line in the Raw view."
 msgstr "این الگوهای میزبان دارای نقل‌قول یا ویرگول هستند که خط Match آن‌ها را به شکل دیگری می‌خواند. خط را در نمای «خام» تغییر دهید."
 
-#: src/sshtune/gtk/advanced_config_window.py:1287
+#: src/sshtune/gtk/advanced_config_window.py:1305
 msgid "Match host checks the name after HostName has replaced it, which a Host block cannot do. Use Match originalhost to check the name as typed."
 msgstr "Match host نام را پس از جایگزینی با HostName بررسی می‌کند، کاری که بلوک Host نمی‌تواند انجام دهد. برای بررسی نام همان‌طور که تایپ شده از Match originalhost استفاده کنید."
 
-#: src/sshtune/gtk/advanced_config_window.py:1293
+#: src/sshtune/gtk/advanced_config_window.py:1311
 msgid "This Match block checks more than the host name, so it cannot become a Host block without applying to different connections."
 msgstr "این بلوک Match چیزی بیش از نام میزبان را بررسی می‌کند، بنابراین نمی‌تواند بدون اعمال شدن بر اتصال‌های دیگر به بلوک Host تبدیل شود."
 
-#: src/sshtune/gtk/advanced_config_window.py:1298
+#: src/sshtune/gtk/advanced_config_window.py:1316
 msgid "These host names contain capital letters. A Host line matches them exactly, but a Match line ignores case, so the block would apply to different connections. Change the line in the Raw view."
 msgstr "این نام‌های میزبان حروف بزرگ دارند. خط Host آن‌ها را دقیقاً مقایسه می‌کند، اما خط Match بزرگی و کوچکی حروف را نادیده می‌گیرد، پس این بلوک روی اتصال‌های دیگری اعمال می‌شود. خط را در نمای «خام» تغییر دهید."
 
-#: src/sshtune/gtk/advanced_config_window.py:1413
+#: src/sshtune/gtk/advanced_config_window.py:1431
 msgid "Choose a Key File"
 msgstr "انتخاب پرونده کلید"
 
-#: src/sshtune/gtk/advanced_config_window.py:1444
+#: src/sshtune/gtk/advanced_config_window.py:1462
 #, python-brace-format
 msgid "Only you can read {path} now."
 msgstr "اکنون فقط شما می‌توانید {path} را بخوانید."
 
-#: src/sshtune/gtk/advanced_config_window.py:1446
+#: src/sshtune/gtk/advanced_config_window.py:1464
 #, python-brace-format
 msgid "The permissions of {path} could not be changed."
 msgstr "مجوزهای {path} تغییر داده نشد."
 
-#: src/sshtune/gtk/advanced_config_window.py:1724
+#: src/sshtune/gtk/advanced_config_window.py:1742
 msgid "Back"
 msgstr "برگشت"
 
-#: src/sshtune/gtk/advanced_config_window.py:1908
+#: src/sshtune/gtk/advanced_config_window.py:1926
 msgid "OpenSSH could not be asked about this configuration."
 msgstr "امکان پرسیدن از OpenSSH دربارهٔ این پیکربندی نبود."
 
-#: src/sshtune/gtk/advanced_config_window.py:2227
-#: src/sshtune/gtk/advanced_config_window.py:2240
+#: src/sshtune/gtk/advanced_config_window.py:2245
+#: src/sshtune/gtk/advanced_config_window.py:2258
 msgid "Advanced Configuration"
 msgstr "پیکربندی پیشرفته"
 

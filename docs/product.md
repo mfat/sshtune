@@ -12,7 +12,7 @@ sshtune is a local-first, cross-platform IDE for OpenSSH client configuration, n
 4. Explain precedence and distinguish scalar, accumulating and mutually exclusive directives.
 5. Test the draft, saved or not, against a real server: a non-interactive Quick Check, or a Test Terminal window that runs the user's `ssh` with the draft.
 6. Trace a connection: which files and lines applied, each jump hop, the host key result, the authentication methods tried and the one accepted, each linked back to its configuration line.
-7. Preview changes, validate with the selected OpenSSH version, then save with revision checks and recovery.
+7. Preview changes, validate with the selected OpenSSH version, then save with revision checks and recovery: each save keeps the version it replaces (exact bytes, in sshtune's own data folder, never beside the file; the newest 20 per file), a save that cannot keep it is not made, and Earlier Versions… brings one back as an unsaved draft.
 8. Diagnose syntax, inaccessible files, potentially ineffective settings and security concerns. Separate verified errors from advisory findings.
 
 ## Connection testing

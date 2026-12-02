@@ -914,6 +914,18 @@ class AdvancedConfigBase:
             lambda result, error: self._on_saved_result(text, result, error),
         )
 
+    def restore_version(self, text: str) -> None:
+        """Put an earlier version of the file on screen as a draft: nothing
+        is written until it is saved (which keeps the version it replaces).
+        Undo brings back what was there."""
+        if self._saving or not self._loaded or text == self.editor.text:
+            return
+        if self.raw.pending:
+            self.raw.discard()
+        self.editor.replace_text(text)
+        self._after_structure()
+        self._toasts.add_toast(Adw.Toast.new(_("Earlier version restored. Save to keep it.")))
+
     def _save_over(self) -> None:
         """A save has ended, written or not: what waited for it goes on."""
         self._saving = False
@@ -932,6 +944,12 @@ class AdvancedConfigBase:
                     # Through the menu's Reload: it asks before dropping the
                     # draft this save was meant to keep.
                     _("Reload"), self._on_reload,
+                )
+            elif code is ErrorCode.BACKUP_FAILED:
+                self._show_file_banner(
+                    _("Not saved: the previous version could not be kept as a backup, "
+                      "so the file was left as it was."),
+                    _("Dismiss"), lambda: None,
                 )
             elif code is ErrorCode.SSH_CONFIG_READ_ONLY:
                 self._writable = False

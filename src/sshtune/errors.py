@@ -13,6 +13,7 @@ class ErrorCode(str, Enum):
     SSH_CONFIG_READ_ONLY = "ssh_config_read_only"
     STALE_EDITOR = "stale_editor"
     PERSISTENCE_FAILED = "persistence_failed"
+    BACKUP_FAILED = "backup_failed"
     OPERATION_CANCELLED = "operation_cancelled"
 
 
