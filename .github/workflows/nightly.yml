@@ -1,0 +1,37 @@
+name: Nightly conformance search
+
+# The ordinary runs check a fixed sample of generated configurations and
+# edits (tests/conformance/test_generated_drafts.py, derandomized). This one
+# searches fresh ones every night. A failure prints the shrunk example: add
+# it to tests/conformance/corpus as a permanent case, then fix it.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      examples:
+        description: "Generated examples to search"
+        default: "600"
+
+jobs:
+  search:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
+          sudo apt-get update
+          sudo apt-get install -y python3-gi openssh-client bubblewrap \
+            python3-pytest python3-hypothesis
+      - name: OpenSSH version
+        run: ssh -V
+      - name: Corpus (sandboxed draft parity and named lines)
+        env:
+          SSHTUNE_REQUIRE_SANDBOX: "1"
+        run: python3 -m pytest -q -rs tests/conformance/test_draft_parity.py
+      - name: Generated configurations and edits
+        env:
+          SSHTUNE_PROPERTY_EXAMPLES: ${{ inputs.examples || '600' }}
+        run: python3 -m pytest -q -rs tests/conformance/test_generated_drafts.py

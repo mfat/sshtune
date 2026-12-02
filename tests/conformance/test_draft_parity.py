@@ -34,7 +34,7 @@ The second test checks the lines sshtune names, against the same saved
 files: each line named as a value's source, or as collected with others,
 is altered (a marker value where one is known, else blanked) and must move
 that value in ``ssh -G``; each line named as shadowed, or as in a block
-that does not apply, must not. See ``_in_sandbox.py``.
+that does not apply, must not. See ``_openssh_oracle.py``.
 
 Linux only (bwrap). Set ``SSHTUNE_REQUIRE_SANDBOX=1`` to fail instead of
 skip when the sandbox cannot be built, as CI does.
@@ -50,6 +50,8 @@ import tomllib
 from pathlib import Path
 
 import pytest
+
+from _openssh_oracle import describe, wrong_claims
 
 ROOT = Path(__file__).resolve().parents[2]
 CORPUS = Path(__file__).resolve().parent / "corpus"
@@ -209,24 +211,9 @@ def test_draft_matches_the_saved_launch(tmp_path_factory, folder, spec, launch):
 @pytest.mark.parametrize("folder, spec, launch", _cases())
 def test_named_lines_are_the_ones_openssh_uses(tmp_path_factory, folder, spec, launch):
     queries, answers = _run(tmp_path_factory, folder, spec, launch)
-    wrong = []
-    for query, answer in zip(queries, answers):
-        for check in answer.get("checks", ()):
-            if check["after"] is None:
-                # A marker this OpenSSH refuses says nothing; a blanked line
-                # that breaks the file contradicts "this line does nothing".
-                if not check["marked"] and check["expect"] == "same":
-                    wrong.append((query, check))
-                continue
-            if check["before"] == [] and check["after"] == []:
-                continue        # an option ssh -G does not print (IgnoreUnknown)
-            moved = check["after"] != check["before"]
-            if moved != (check["expect"] == "changes"):
-                wrong.append((query, check))
-    assert not wrong, "\n".join(
-        f"{folder.name} ({launch}), ssh -G for {query}: "
-        f"{check['file']}:{check['line']} ({check['keyword']}) is named "
-        f"{check['claim']}, but altering it {'did not move' if check['expect'] == 'changes' else 'moved'} "
-        f"{check['key']}: {check['before']} -> {check['after']}"
-        for query, check in wrong
-    )
+    wrong = [
+        f"{folder.name} ({launch}), ssh -G for {query}: {describe(check)}"
+        for query, answer in zip(queries, answers)
+        for check in wrong_claims(answer.get("checks", ()))
+    ]
+    assert not wrong, "\n".join(wrong)

@@ -55,7 +55,7 @@ jobs:
           python -m pip install --upgrade pip
           $wheels = Get-ChildItem vendor\gtk\wheels -Filter *.whl | Where-Object { $_.Name -match "^(pygobject|pycairo)-.*-cp314-" }
           python -m pip install $wheels.FullName
-          python -m pip install pytest pyflakes polib PyInstaller
+          python -m pip install pytest hypothesis pyflakes polib PyInstaller
           ssh -V
 
       - name: Lint and unit tests
