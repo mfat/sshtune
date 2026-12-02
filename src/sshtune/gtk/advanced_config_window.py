@@ -183,6 +183,13 @@ def _ensure_css() -> None:
     _css_installed = True
 
 
+def _answer_key(host: str, user: Optional[str] = None, port: Optional[int] = None) -> tuple:
+    """What an answer OpenSSH gave is kept under: everything on the command
+    line that can change it (``-l``, ``-p`` and the host). Every lookup,
+    prefetch and readiness check builds its key here."""
+    return (host, user, port)
+
+
 def split_target(text: str) -> tuple:
     """``(user, host)`` of ``[user@]host[:port]``; the user is None when
     absent. See :func:`sshtune.core.target.parse_target` for the port."""
@@ -1707,7 +1714,7 @@ class AdvancedConfigBase:
     # one from this window would make it drop the one before.
 
     def _answer_cache(self) -> dict:
-        """The answers had for the draft as it is: ``(host, user) -> answer``.
+        """The answers had for the draft as it is, by :func:`_answer_key`.
         Another draft, file or trust in its commands starts afresh."""
         key = (self.editor.serial, self._file, self._trust_serial)
         if key != self._answers_key:
@@ -1754,7 +1761,7 @@ class AdvancedConfigBase:
         for block in self.editor.blocks:
             if not block.disabled:
                 wanted.extend(name for name in sample_hosts(block) if name not in wanted)
-        names = [name for name in wanted[:_PREFETCH_HOSTS] if (name, None) not in cache]
+        names = [name for name in wanted[:_PREFETCH_HOSTS] if _answer_key(name) not in cache]
         if not names:
             return False
         self._prefetching = True
@@ -1770,7 +1777,7 @@ class AdvancedConfigBase:
                         )
                     except (TypeError, ValueError):
                         continue
-                    if not self._ask(request, cache, (name, None)).evaluated:
+                    if not self._ask(request, cache, _answer_key(name)).evaluated:
                         return
             except Exception:
                 logger.debug("prefetch stopped", exc_info=True)
@@ -1805,7 +1812,7 @@ class AdvancedConfigBase:
 
         work = None
         if request is not None:
-            key = (request.host, request.user)
+            key = _answer_key(request.host, request.user, request.port)
             if key in cache:
                 show(cache[key])                # had already: shown at once
                 return False
@@ -1848,13 +1855,13 @@ class AdvancedConfigBase:
         cache = self._answer_cache()
         request = self._request()
         if request is not None:
-            return (request.host, request.user) in cache
+            return _answer_key(request.host, request.user, request.port) in cache
         block = self._pattern_block()
         if block is None:
             return True                         # nothing to ask
         listed = plain_host_names(self.editor.blocks)
         candidates = listed + [name for name in sample_hosts(block) if name not in listed]
-        return all((name, None) in cache for name in candidates)
+        return all(_answer_key(name) in cache for name in candidates)
 
     def _question(self) -> tuple:
         """What OpenSSH is asked: a host, or a pattern block's hosts."""
@@ -1908,15 +1915,15 @@ class AdvancedConfigBase:
                         hosts.append(name)
             return (related, tuple(hosts))
 
-        if all((name, None) in cache for name in candidates):
-            return gather(lambda name: cache[(name, None)]), None
+        if all(_answer_key(name) in cache for name in candidates):
+            return gather(lambda name: cache[_answer_key(name)]), None
 
         class _Superseded(Exception):
             pass
 
         def ask(name):
-            if (name, None) in cache:
-                return cache[(name, None)]
+            if _answer_key(name) in cache:
+                return cache[_answer_key(name)]
             if serial != self._request_serial:
                 raise _Superseded()
             try:
@@ -1925,7 +1932,7 @@ class AdvancedConfigBase:
                 )
             except (TypeError, ValueError):
                 return None
-            return self._ask(request, cache, (name, None))
+            return self._ask(request, cache, _answer_key(name))
 
         def work():
             try:
