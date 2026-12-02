@@ -11,6 +11,7 @@ import threading
 from typing import Optional, Sequence, Tuple
 
 from .core.ssh_config_draft import DraftContext, DraftEvaluationCancelled, evaluate_draft
+from .core.ssh_config_snapshot import ConfigSnapshot
 from .core.store import ConfigStore
 from .core.trust import TrustStore
 from .errors import ErrorCode, SshtuneError
@@ -41,8 +42,11 @@ class LocalBackend:
         return self.store.replace_text(request.text, request.expected_revision, request.file)
 
     def evaluate_ssh_config_draft(
-        self, request: EvaluateSshConfigDraftRequest, channel: str = "editor"
+        self, request: EvaluateSshConfigDraftRequest, channel: str = "editor",
+        snapshot: Optional[ConfigSnapshot] = None,
     ) -> SshConfigDraftEvaluation:
+        """What OpenSSH would use. *snapshot*: the files as a connection
+        test read them for its launch (default: read afresh)."""
         if type(request) is not EvaluateSshConfigDraftRequest:
             raise SshtuneError(ErrorCode.INVALID_REQUEST, "A draft request is required")
         with self._lock:
@@ -52,6 +56,7 @@ class LocalBackend:
             return evaluate_draft(
                 request, self.context(request.file), self.trusted_commands(),
                 lambda: self._generations[channel] != mine,
+                snapshot=snapshot,
             )
         except DraftEvaluationCancelled:
             raise SshtuneError(

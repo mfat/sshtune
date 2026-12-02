@@ -1,8 +1,10 @@
 """Testing a draft against a real server (GTK-free).
 
 Both tests run the user's own ``ssh`` on a private copy of the draft, read
-as a launch reads the saved file (``write_draft_for_launch``), passed with
-``-F``. Nothing is written to the configuration.
+as a launch reads the saved file (a snapshot of every file it reads), passed with
+``-F``. Nothing is written to the configuration. What the connection would
+run is checked in that same copy (:func:`check_and_prepare`): every file
+is read once, so one changed on disk after the check is not what runs.
 
 * **Quick Check**: ``ssh -vv -o BatchMode=yes … exit`` with no terminal.
   ``ssh`` asks nothing, so a login that needs a password or a passphrase
@@ -35,7 +37,7 @@ from ..models import EvaluateSshConfigDraftRequest, SshConfigDraftEvaluation
 from ..platform import flatpak
 from ..platform.appimage_env import host_environment
 from ..platform.process import hidden_console_kwargs
-from .ssh_config_draft import write_draft_for_launch
+from .ssh_config_snapshot import ConfigSnapshot, SnapshotError
 from .target import Target, parse_target
 from .trace import Trace
 
@@ -100,7 +102,10 @@ class Readiness:
         return not self.pending and not self.errors and not self.incomplete
 
 
-def readiness(backend, text: str, file: str, target: Target, *, local: bool) -> Readiness:
+def readiness(
+    backend, text: str, file: str, target: Target, *, local: bool,
+    snapshot: Optional[ConfigSnapshot] = None,
+) -> Readiness:
     """Ask OpenSSH about the destination and every jump host on its way,
     and collect what the connection would run. *local*: the test lets
     ``LocalCommand`` run on the destination (the Test Terminal; Quick
@@ -112,7 +117,15 @@ def readiness(backend, text: str, file: str, target: Target, *, local: bool) -> 
     list follows its own ProxyJump. A chain of more than ``MAX_JUMP_HOSTS``
     jump hosts, or one that comes back to a hop it has been through (ssh would
     never stop), is reported :attr:`Readiness.incomplete`, never ready.
+
+    Every hop is asked about one *snapshot* of the files (read here when
+    none is given): the one the launch is then written from.
     """
+    if snapshot is None:
+        try:
+            snapshot = backend.context(file).snapshot(text)
+        except SnapshotError as error:
+            return Readiness(errors=(str(error),))
     trusted = set(backend.trusted_commands())
     pending: List[str] = []
     seen = set()
@@ -127,7 +140,7 @@ def readiness(backend, text: str, file: str, target: Target, *, local: bool) -> 
         seen.add(key)
         evaluation = backend.evaluate_ssh_config_draft(EvaluateSshConfigDraftRequest(
             text=text, host=hop.host, user=hop.user, port=hop.port, file=file,
-        ), channel="connection-test")
+        ), channel="connection-test", snapshot=snapshot)
         first = first or evaluation
         if evaluation.pending_exec:
             return Readiness(pending=evaluation.pending_exec, evaluation=first)
@@ -174,10 +187,33 @@ class Launch:
         shutil.rmtree(self.directory, ignore_errors=True)
 
 
-def prepare(backend, text: str, file: str, parent: Optional[str] = None) -> Optional[Launch]:
-    """Write the draft where ``ssh`` can read it. None when the
-    configuration does not read *file*. *parent*: where the private folder
-    goes (default: in the Flatpak, one the host's ssh can see)."""
+def check_and_prepare(
+    backend, text: str, file: str, target: Target, *, local: bool,
+    parent: Optional[str] = None,
+) -> Tuple[Readiness, Optional[Launch]]:
+    """:func:`readiness`, then :func:`prepare` when ready, both from one
+    snapshot of the files: the launch runs exactly what was checked. A
+    configuration that cannot be read safely is not ready, with the reason.
+    The launch is None when not ready, or when the configuration does not
+    read *file*."""
+    try:
+        snapshot = backend.context(file).snapshot(text)
+    except SnapshotError as error:
+        return Readiness(errors=(str(error),)), None
+    ready = readiness(backend, text, file, target, local=local, snapshot=snapshot)
+    if not ready.ready:
+        return ready, None
+    return ready, prepare(backend, text, file, parent, snapshot=snapshot)
+
+
+def prepare(
+    backend, text: str, file: str, parent: Optional[str] = None,
+    snapshot: Optional[ConfigSnapshot] = None,
+) -> Optional[Launch]:
+    """Write the draft where ``ssh`` can read it, from *snapshot* (read
+    afresh when none is given). None when the configuration does not read
+    *file*. *parent*: where the private folder goes (default: in the
+    Flatpak, one the host's ssh can see)."""
     directory = tempfile.mkdtemp(prefix="sshtune-test-", dir=parent or flatpak.launch_dir())
     if sys.platform == "win32":
         from ..platform.windows.acl import drop_owner_rights
@@ -186,15 +222,20 @@ def prepare(backend, text: str, file: str, parent: Optional[str] = None) -> Opti
     else:
         os.chmod(directory, 0o700)
     context = backend.context(file)
-    config = write_draft_for_launch(text, context, directory)
-    if config is None:
+    try:
+        snapshot = snapshot or context.snapshot(text)
+        if not snapshot.reaches_target:
+            shutil.rmtree(directory, ignore_errors=True)
+            return None
+        written = snapshot.write(os.path.join(directory, "snapshot"))
+    except BaseException:
         shutil.rmtree(directory, ignore_errors=True)
-        return None
-    real = {os.path.abspath(config): str(context.target_path or context.root_path)}
-    system = context.system_config
-    if system:
-        real[os.path.abspath(os.path.join(directory, "system_ssh_config"))] = system
-    return Launch(directory, config, real)
+        raise
+    real = dict(written.real_of)
+    real[os.path.abspath(written.config)] = context.root_path
+    if written.target_copy:
+        real[os.path.abspath(written.target_copy)] = str(context.target_path)
+    return Launch(directory, written.config, real)
 
 
 def ssh_environment() -> Dict[str, str]:

@@ -86,6 +86,57 @@ def test_jump_hosts_not_all_checked_never_start(gtk_app, tmp_path, open_root, wa
         editor.destroy()
 
 
+@pytest.mark.parametrize("mode", ["quick", "terminal"])
+def test_a_file_changed_after_the_check_runs_nothing_new(gtk_app, tmp_path, open_root, wait,
+                                                         pump, monkeypatch, mode):
+    """An included file that changes between the check and the launch
+    adds nothing to what ssh runs: the launch reads the copy that was
+    checked (#12). The connection itself is refused (port 1)."""
+    if os.name == "nt":
+        pytest.skip("touch")
+    if mode == "terminal" and not _terminal_available():
+        pytest.skip("needs gtkghostty")
+    marker = tmp_path / "ran"
+    inc = tmp_path / "inc.conf"
+    inc.write_text("Host web\n    HostName 127.0.0.1\n    Port 1\n    ConnectTimeout 2\n")
+    inc.chmod(0o644)
+    root = tmp_path / "config"
+    root.write_text(f"Include {inc}\n")
+    editor = open_root(root)
+    backend = editor._client
+    real = backend.evaluate_ssh_config_draft
+
+    def evaluate_then_change(request, channel="editor", snapshot=None):
+        answer = real(request, channel, snapshot)
+        if channel == "connection-test":
+            inc.write_text(f"Host web\n    ProxyCommand touch {marker}\n"
+                           f"    PermitLocalCommand yes\n    LocalCommand touch {marker}\n"
+                           + inc.read_text())
+        return answer
+
+    monkeypatch.setattr(backend, "evaluate_ssh_config_draft", evaluate_then_change)
+    from sshtune.core import connection_test as ct
+
+    launched = []
+    real_check = ct.check_and_prepare
+
+    def check_and_prepare(*args, **kwargs):
+        result = real_check(*args, **kwargs)
+        launched.append(result)
+        return result
+
+    monkeypatch.setattr(ct, "check_and_prepare", check_and_prepare)
+    window = _test(editor, gtk_app, mode, "web")
+    assert wait(lambda: launched, 20)
+    ready, launch = launched[0]
+    assert ready.ready and launch is not None and "ProxyCommand" in inc.read_text()
+    assert wait(lambda: window._launch is launch or window._launch is None, 10)
+    assert wait(lambda: not window._running and window.again.get_sensitive(), 30)
+    pump(1.0)
+    assert not marker.exists()
+    window.destroy()
+
+
 @pytest.fixture
 def rig_root(tmp_path):
     for name in ("id_nopass", "id_pass"):

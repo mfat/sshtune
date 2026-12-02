@@ -204,9 +204,8 @@ class ConnectionTestWindow(Adw.Window):
         local = self._mode == TERMINAL
 
         def work():
-            ready = ct.readiness(self._backend, text, file, self._target, local=local)
-            launch = ct.prepare(self._backend, text, file) if ready.ready else None
-            return ready, launch
+            # One snapshot of the files for the check and the launch.
+            return ct.check_and_prepare(self._backend, text, file, self._target, local=local)
 
         def done(result):
             ready, launch = result

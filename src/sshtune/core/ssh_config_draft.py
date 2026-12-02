@@ -10,10 +10,12 @@ so the draft is read in that context:
   is appended by hand, read last and unconditionally (``Match all`` +
   ``Include``). Any other root is read by ``ssh -F <root>``, which never
   sees the system file; neither does its draft.
-* **Include.** The draft is written unchanged, so its ``Include`` lines are
-  OpenSSH's to read. With ``-F``, as with the default file, a relative
-  ``Include`` is looked up in ``~/.ssh``: the draft's location does not
-  matter.
+* **Include.** Every file the draft reads is copied, once, into a private
+  snapshot (:mod:`sshtune.core.ssh_config_snapshot`), and each ``Include``
+  names the copies, in the order OpenSSH reads them: the commands are
+  checked in, and OpenSSH reads, the same text. Relative ``Include`` paths
+  resolve in ``~/.ssh`` (with ``-F`` as with the default file), and in the
+  system-wide file's folder for its own.
 
 Nothing here decides whether a block applies or which value wins: both come
 from ``ssh -G``. Which blocks of the draft apply is asked with a second
@@ -55,7 +57,6 @@ from ..models import (
     SshConfigDraftSource,
     SshConfigDraftValue,
 )
-from ..platform.fs import makedirs_private
 from ..platform.paths import openssh_user_dir
 from ..platform import flatpak
 from ..platform.appimage_env import host_environment
@@ -66,6 +67,7 @@ from .ssh_config_document import (
     split_config_lines,
 )
 from .keywords import canonical_keyword
+from .ssh_config_snapshot import ConfigSnapshot, SnapshotError, take_snapshot
 from .ssh_config_effective import (
     ACCUMULATING_DIRECTIVES,
     _include_children,
@@ -92,7 +94,6 @@ class DraftEvaluationCancelled(Exception):
 def _slot(setting: str) -> str:
     return _SHARED_SLOTS.get(setting, setting)
 
-_INCLUDE_RE = re.compile(r"^(\s*include)(\s*=\s*|\s+)(.+?)\s*$", re.IGNORECASE)
 # keyword (possibly quoted), then its argument
 _CONFIG_LINE_RE = re.compile(r'^("[^"]*"|[^\s=]+)(?:\s*=\s*|\s+|$)(.*)$', re.DOTALL)
 
@@ -178,38 +179,20 @@ def exec_commands(
     return tuple(commands)
 
 
-def _read_exact(path: str) -> str:
-    try:
-        with open(flatpak.readable(path), encoding="utf-8", newline="") as handle:
-            return handle.read()
-    except (OSError, UnicodeError):
-        return ""
-
-
 def evaluation_commands(text: str, context: "DraftContext") -> Tuple[str, ...]:
     """Every ``Match exec`` command OpenSSH may run to evaluate the draft
-    *text* in *context*: the draft's own and its includes', the root's and
-    its includes' when the draft is of another file, and the system-wide
-    file's when a launch reads it.
+    *text* in *context*: in the draft, every file it includes, the root
+    and its includes when the draft is of another file, and the
+    system-wide file and its includes when a launch reads it. Read from
+    one snapshot (:mod:`sshtune.core.ssh_config_snapshot`): the text
+    OpenSSH is then given.
 
     It errs on the side of asking: a command that would not run after all
-    (an include the draft no longer reaches) is still listed. Missing one
-    would run a command nobody agreed to.
+    (a block that does not apply) is still listed. Missing one would run a
+    command nobody agreed to. Raises :class:`SnapshotError` when the files
+    cannot be read as OpenSSH reads them.
     """
-    found: List[str] = list(exec_commands(text, follow_includes=True))
-    if context.target_path is not None:
-        found.extend(exec_commands(_read_exact(context.root_path), follow_includes=True))
-    system = context.system_config
-    if system:
-        found.extend(exec_commands(
-            _read_exact(system), follow_includes=True,
-            base_dir=os.path.dirname(os.path.abspath(system)),
-        ))
-    unique: List[str] = []
-    for command in found:
-        if command not in unique:
-            unique.append(command)
-    return tuple(unique)
+    return context.snapshot(text).commands()
 
 
 def untrusted_commands(
@@ -247,6 +230,12 @@ class DraftContext:
             return None
         return openssh_system_config()
 
+    def snapshot(self, text: str) -> ConfigSnapshot:
+        """Every file OpenSSH would read for the draft *text*, read once.
+        Raises :class:`SnapshotError` for one that cannot be copied as
+        OpenSSH would read it."""
+        return take_snapshot(text, self.root_path, self.target_path, self.system_config)
+
 
 def _write_private(path: str, text: str) -> None:
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -254,183 +243,23 @@ def _write_private(path: str, text: str) -> None:
         stream.write(text)
 
 
-def _system_copy(system: str, directory: str) -> Optional[str]:
-    """A copy of the system-wide file for the draft to include.
-
-    Read through the user's configuration, a relative ``Include`` in it
-    would be looked up in ``~/.ssh``; on its own OpenSSH looks next to the
-    file. The copy spells those paths out.
-    """
-    try:
-        with open(flatpak.readable(system), encoding="utf-8", newline="") as handle:
-            text = handle.read()
-    except (OSError, UnicodeError):
-        return None
-    base = os.path.dirname(os.path.abspath(system))
-    lines: List[str] = []
-    for raw in split_config_lines(text, keepends=True):
-        body = raw.rstrip("\r\n")
-        match = _INCLUDE_RE.match(body)
-        if match is None:
-            lines.append(raw)
-            continue
-        try:
-            patterns = _openssh_argv_split(match.group(3))
-        except ValueError:
-            lines.append(raw)
-            continue
-        absolute = [
-            pattern if os.path.isabs(os.path.expanduser(pattern)) or pattern.startswith("~")
-            else os.path.join(base, pattern)
-            for pattern in patterns
-        ]
-        quoted = " ".join(f'"{pattern}"' for pattern in absolute)
-        lines.append(f"{match.group(1)}{match.group(2)}{quoted}{raw[len(body):]}")
-    path = os.path.join(directory, "system_ssh_config")
-    _write_private(path, "".join(lines))
-    return path
-
-
-def _launch_text(draft_text: str, system_copy: Optional[str]) -> str:
-    """The draft as a launch would read it: itself, then the system file."""
-    if not system_copy:
-        return draft_text
-    text = draft_text
-    if text and not text.endswith(("\n", "\r")):
-        text += "\n"
-    quoted = system_copy.replace('"', '\\"')
-    return (
-        text
-        + "\n# sshtune: the system-wide file, which -F would skip\n"
-        + f'Match all\nInclude "{quoted}"\n'
-    )
-
-
-def _same_file(first: str, second: str) -> bool:
-    try:
-        return os.path.samefile(first, second)
-    except OSError:
-        return os.path.abspath(first) == os.path.abspath(second)
-
-
-def _mirror_tree(
-    root_text: str,
-    root_path: str,
-    target_path: str,
-    target_text: str,
-    directory: str,
-    include_base: str,
-) -> Tuple[Optional[str], Optional[str], Dict[str, str]]:
-    """The root as OpenSSH would read it with *target_path* holding
-    *target_text*: ``(root copy's text, target copy's path, copy -> real)``.
-
-    The draft of an included file is no configuration of its own: what it
-    does depends on where the root reads it, and on what was read before.
-    So the files between the root and it are copied, each ``Include`` that
-    leads to it rewritten to name the copy, and OpenSSH is asked about the
-    root copy. Files off that path are read where they are; every Include
-    of a copied file names its files in full, in the order OpenSSH reads
-    them.
-
-    The root's text is ``None`` when the root never reads the file.
-    """
-    copies: Dict[str, Optional[str]] = {}
-    real_of: Dict[str, str] = {}
-    visiting: Set[str] = set()
-    target_copy: List[str] = []
-
-    def rewritten(text: str, depth: int) -> Tuple[str, bool]:
-        lines: List[str] = []
-        leads = False
-        for raw in split_config_lines(text, keepends=True):
-            body = raw.rstrip("\r\n")
-            match = _INCLUDE_RE.match(body)
-            if match is None:
-                lines.append(raw)
-                continue
-            children = _include_children(include_base, body)
-            named = [(child, copy_of(child, depth + 1)) for child in children]
-            if not named:
-                lines.append(raw)       # reads nothing: nothing to spell out
-                continue
-            leads = leads or any(copy for _child, copy in named)
-            # Spelled out even when none leads to the target: a relative
-            # path is looked up from ~/.ssh by OpenSSH, and must not come to
-            # depend on where this copy lies for anyone else reading it.
-            quoted = " ".join(
-                '"' + (copy or os.path.abspath(child)).replace('"', '\\"') + '"'
-                for child, copy in named
-            )
-            lines.append(f"{match.group(1)}{match.group(2)}{quoted}{raw[len(body):]}")
-        return "".join(lines), leads
-
-    def copy_of(path: str, depth: int) -> Optional[str]:
-        real = os.path.abspath(path)
-        if real in copies:
-            return copies[real]
-        if real in visiting or depth > 32:
-            return None
-        if _same_file(real, target_path):
-            # Its own Include lines are OpenSSH's to read: nothing they
-            # name can lead back to it.
-            text, leads = target_text, True
-        else:
-            visiting.add(real)
-            try:
-                with open(flatpak.readable(real), encoding="utf-8", newline="") as handle:
-                    text, leads = rewritten(handle.read(), depth)
-            except (OSError, UnicodeError):
-                text, leads = "", False
-            visiting.discard(real)
-        if not leads:
-            copies[real] = None
-            return None
-        copy = os.path.join(directory, f"file{len(real_of)}")
-        _write_private(copy, text)
-        copies[real] = copy
-        real_of[os.path.abspath(copy)] = real
-        if _same_file(real, target_path):
-            target_copy.append(copy)
-        return copy
-
-    visiting.add(os.path.abspath(root_path))
-    text, leads = rewritten(root_text, 0)
-    if not leads or not target_copy:
-        return None, None, real_of
-    return text, target_copy[0], real_of
-
-
 def write_draft_for_launch(
-    text: str, context: DraftContext, directory: str
+    text: str, context: DraftContext, directory: str,
+    snapshot: Optional[ConfigSnapshot] = None,
 ) -> Optional[str]:
     """Write the draft into *directory* as a launch would read it, and
     return the file to pass with ``-F``.
 
-    The same reading :func:`evaluate_draft` asks OpenSSH about: the
-    system-wide file after the draft when a launch would read it, and for
-    the draft of an included file, copies of the files that lead to it with
-    the draft in its place. None when the root does not read that file.
+    The same reading :func:`evaluate_draft` asks OpenSSH about, from the
+    same *snapshot* when one is given: the system-wide file after the draft
+    when a launch would read it, every included file copied, and for the
+    draft of an included file, the root with the draft in its place. None
+    when the root does not read that file.
     """
-    system = context.system_config
-    system_copy = _system_copy(system, directory) if system else None
-    launch_text: Optional[str] = text
-    if context.target_path is not None:
-        try:
-            with open(context.root_path, encoding="utf-8", newline="") as handle:
-                root_text = handle.read()
-        except (OSError, UnicodeError):
-            root_text = ""
-        folder = os.path.join(directory, "tree")
-        makedirs_private(folder)
-        launch_text, _copy, _real = _mirror_tree(
-            root_text, context.root_path, context.target_path, text, folder,
-            str(openssh_user_dir()),
-        )
-        if launch_text is None:
-            return None
-    path = os.path.join(directory, "config")
-    _write_private(path, _launch_text(launch_text, system_copy))
-    return path
+    snapshot = snapshot or context.snapshot(text)
+    if not snapshot.reaches_target:
+        return None
+    return snapshot.write(directory).config
 
 
 class _Run:
@@ -609,12 +438,19 @@ def evaluate_draft(
     context: DraftContext,
     trusted: Sequence[str] = (),
     cancelled: Optional[Callable[[], bool]] = None,
+    snapshot: Optional[ConfigSnapshot] = None,
 ) -> SshConfigDraftEvaluation:
     """Resolve ``request.host`` from the draft as a launch would.
 
     Nothing runs while the evaluation would run a ``Match exec`` command
     that is neither in *trusted* nor in ``request.allowed_exec``: the answer
     lists those commands (``pending_exec``) instead.
+
+    The commands are looked for in, and OpenSSH reads, one *snapshot* of
+    the files (taken here when none is given; a connection test passes the
+    one it launches from): nothing changed on disk in between is read.
+    A configuration that cannot be copied as OpenSSH reads it is not
+    evaluated: the answer says why.
 
     Raises :class:`DraftEvaluationCancelled` when *cancelled* turns true
     while OpenSSH is being asked.
@@ -628,7 +464,21 @@ def evaluate_draft(
             errors=(SshConfigDraftError("", 0, "invalid host name"),),
             **base,
         )
-    commands = evaluation_commands(request.text, context)
+    try:
+        if snapshot is None:
+            snapshot = context.snapshot(request.text)
+        elif not snapshot.is_of(request.text, context.target_path):
+            raise SnapshotError("the snapshot is of another draft")
+    except SnapshotError as error:
+        return SshConfigDraftEvaluation(
+            errors=(SshConfigDraftError("", 0, str(error)),), **base
+        )
+    if not snapshot.reaches_target:
+        return SshConfigDraftEvaluation(
+            errors=(SshConfigDraftError("", 0, "the SSH configuration does not read this file"),),
+            **base,
+        )
+    commands = snapshot.commands()
     allowed = set(trusted) | set(request.allowed_exec)
     pending = tuple(command for command in commands if command not in allowed)
     if pending:
@@ -649,52 +499,35 @@ def evaluate_draft(
             from ..platform.windows.acl import drop_owner_rights
 
             drop_owner_rights(directory)
-        system_copy = _system_copy(system, directory) if system else None
-        context_files = {os.path.abspath(system_copy): system} if system_copy else {}
-        draft_file = os.path.join(directory, "config")
         query_args = dict(user=request.user, port=request.port)
         token = secrets.token_hex(6).upper()
         probed_text, markers = _with_probes(request.text, token)
 
         # The draft of an included file: OpenSSH is asked about the root,
-        # with the copies that lead to the draft in the file's place.
+        # with the draft's copy in the file's place.
         target = context.target_path
-        launch_text, probed_launch = request.text, probed_text
-        answers_for = draft_file        # the file OpenSSH's complaints are about
         read_marker = ""
         if target is not None:
-            try:
-                with open(context.root_path, encoding="utf-8", newline="") as handle:
-                    root_text = handle.read()
-            except (OSError, UnicodeError):
-                root_text = ""
-            include_base = str(openssh_user_dir())
             # A marker above everything in the file: whether the root
             # reads it at all, for this host (an Include may stand under
             # a Host line).
             read_marker = f"SSHTUNE_PROBE_{token}_READ"
             markers[read_marker] = 0
             probed_text = f"SendEnv {read_marker}\n{probed_text}"
-            trees = []
-            for name, text in (("plain", request.text), ("probed", probed_text)):
-                folder = os.path.join(directory, name)
-                makedirs_private(folder)
-                trees.append(_mirror_tree(
-                    root_text, context.root_path, target, text, folder, include_base
-                ))
-            (launch_text, target_copy, real_of), (probed_launch, _copy, probed_real) = trees
-            if launch_text is None or probed_launch is None:
-                return SshConfigDraftEvaluation(
-                    errors=(SshConfigDraftError(
-                        "", 0, "the SSH configuration does not read this file"
-                    ),),
-                    **base,
-                )
-            context_files.update(real_of)
-            context_files.update(probed_real)
+            plain = snapshot.write(os.path.join(directory, "plain"))
+            probed = snapshot.write(os.path.join(directory, "probed"), target_text=probed_text)
+        else:
+            plain = snapshot.write(os.path.join(directory, "plain"))
+            probed = snapshot.write(os.path.join(directory, "probed"), root_text=probed_text)
+        draft_file, probe_file = plain.config, probed.config
+        context_files = dict(plain.real_of)
+        context_files.update(probed.real_of)
+        answers_for = draft_file        # the file OpenSSH's complaints are about
+        if target is not None:
             context_files[os.path.abspath(draft_file)] = context.root_path
-            answers_for = target_copy
-        _write_private(draft_file, _launch_text(launch_text, system_copy))
+            context_files[os.path.abspath(probe_file)] = context.root_path
+            answers_for = plain.target_copy
+            target_copy = plain.target_copy
 
         # The two questions about the draft do not depend on each other and
         # are asked at the same time, unless the configuration runs
@@ -703,15 +536,11 @@ def evaluate_draft(
         probe_answer: List[tuple] = []
         probe_thread = None
         if markers and commands:
-            probe_file = os.path.join(directory, "probe")
-            _write_private(probe_file, _launch_text(probed_launch, system_copy))
             try:
                 probe_answer.append(_query(probe_file, host, run, **query_args))
             except DraftEvaluationCancelled:
                 raise
         elif markers:
-            probe_file = os.path.join(directory, "probe")
-            _write_private(probe_file, _launch_text(probed_launch, system_copy))
 
             def ask_probe() -> None:
                 try:
