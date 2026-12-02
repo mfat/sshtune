@@ -43,6 +43,10 @@ jobs:
 
       - name: Lint
         run: python3 -m pyflakes src/sshtune tests
+      # The sandboxed suites stand in for ~/.ssh: it must exist (the runner
+      # has none). Found by SSHTUNE_REQUIRE_SANDBOX: they had been skipping.
+      - name: A ~/.ssh for the sandbox to stand in for
+        run: mkdir -p ~/.ssh && chmod 700 ~/.ssh
       - name: Unit tests
         # The draft-parity suite fails, not skips, without its bwrap sandbox.
         env:
