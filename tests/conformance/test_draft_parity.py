@@ -1,5 +1,6 @@
 """Draft parity: what sshtune says an unsaved edit does is what OpenSSH does
-once it is saved.
+once it is saved, and the lines it names behind each value are those
+OpenSSH takes it from.
 
 sshtune cannot hand OpenSSH an unsaved draft as the real file: it copies
 the draft and the files it reads into a private snapshot, points each
@@ -28,6 +29,12 @@ Every case under ``corpus/`` is run for each launch it lists: ``default``
 * ``draft``: the edited text, as bytes (CRLF, a BOM: kept as they are).
 * ``user/``: ``~/.ssh`` as saved; ``user/config`` is the saved root.
 * ``system/``: ``/etc/ssh``; empty when absent.
+
+The second test checks the lines sshtune names, against the same saved
+files: each line named as a value's source, or as collected with others,
+is altered (a marker value where one is known, else blanked) and must move
+that value in ``ssh -G``; each line named as shadowed, or as in a block
+that does not apply, must not. See ``_in_sandbox.py``.
 
 Linux only (bwrap). Set ``SSHTUNE_REQUIRE_SANDBOX=1`` to fail instead of
 skip when the sandbox cannot be built, as CI does.
@@ -81,8 +88,26 @@ def _copy_tree(source: Path, dest: Path, file_mode: int, dir_mode: int) -> None:
         directory.chmod(dir_mode)
 
 
-@pytest.mark.parametrize("folder, spec, launch", _cases())
-def test_draft_matches_the_saved_launch(tmp_path, folder, spec, launch):
+_RESULTS: dict = {}
+
+
+def _run(tmp_path_factory, folder, spec, launch):
+    """The sandbox's answers for one case and launch, run once for both tests."""
+    key = (folder.name, launch)
+    if key not in _RESULTS:
+        try:
+            _RESULTS[key] = ("ok", _run_case(
+                tmp_path_factory.mktemp(f"{folder.name}-{launch}"), folder, spec, launch,
+            ))
+        except pytest.skip.Exception as skipped:
+            _RESULTS[key] = ("skip", str(skipped))
+    status, result = _RESULTS[key]
+    if status == "skip":
+        pytest.skip(result)
+    return result
+
+
+def _run_case(tmp_path, folder, spec, launch):
     if sys.platform != "linux":
         pytest.skip("the sandbox is bwrap: Linux only")
     if shutil.which("ssh") is None:
@@ -136,7 +161,7 @@ def test_draft_matches_the_saved_launch(tmp_path, folder, spec, launch):
     command = [
         bwrap, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
         "--bind", str(fake_user), str(user_dir),
-        "--ro-bind", str(fake_system), "/etc/ssh",
+        "--bind", str(fake_system), "/etc/ssh",     # its lines are altered too
         "--bind", str(tmp_path), str(tmp_path),
         "--setenv", "TMPDIR", str(scratch),
         # OpenSSH finds ~/.ssh/config through the password database but
@@ -153,8 +178,12 @@ def test_draft_matches_the_saved_launch(tmp_path, folder, spec, launch):
         capture_output=True, text=True, timeout=300,
     )
     assert result.returncode == 0, result.stderr
-    answers = json.loads(result.stdout.strip().splitlines()[-1])
+    return queries, json.loads(result.stdout.strip().splitlines()[-1])
 
+
+@pytest.mark.parametrize("folder, spec, launch", _cases())
+def test_draft_matches_the_saved_launch(tmp_path_factory, folder, spec, launch):
+    queries, answers = _run(tmp_path_factory, folder, spec, launch)
     expect = spec.get("expect", "values")
     for query, answer in zip(queries, answers):
         where = f"{folder.name} ({launch}), ssh -G for {query}"
@@ -175,3 +204,29 @@ def test_draft_matches_the_saved_launch(tmp_path, folder, spec, launch):
             assert answer["launch_status"] == 0, f"{where}: {answer['launch_stderr']}"
         elif expect == "error":
             assert answer["launch_status"] != 0, f"{where}: expected OpenSSH to refuse it"
+
+
+@pytest.mark.parametrize("folder, spec, launch", _cases())
+def test_named_lines_are_the_ones_openssh_uses(tmp_path_factory, folder, spec, launch):
+    queries, answers = _run(tmp_path_factory, folder, spec, launch)
+    wrong = []
+    for query, answer in zip(queries, answers):
+        for check in answer.get("checks", ()):
+            if check["after"] is None:
+                # A marker this OpenSSH refuses says nothing; a blanked line
+                # that breaks the file contradicts "this line does nothing".
+                if not check["marked"] and check["expect"] == "same":
+                    wrong.append((query, check))
+                continue
+            if check["before"] == [] and check["after"] == []:
+                continue        # an option ssh -G does not print (IgnoreUnknown)
+            moved = check["after"] != check["before"]
+            if moved != (check["expect"] == "changes"):
+                wrong.append((query, check))
+    assert not wrong, "\n".join(
+        f"{folder.name} ({launch}), ssh -G for {query}: "
+        f"{check['file']}:{check['line']} ({check['keyword']}) is named "
+        f"{check['claim']}, but altering it {'did not move' if check['expect'] == 'changes' else 'moved'} "
+        f"{check['key']}: {check['before']} -> {check['after']}"
+        for query, check in wrong
+    )
