@@ -1,0 +1,5 @@
+Host *
+    Include inc0.conf
+    CertificateFile ~/.ssh/a-cert.pub
+
+Include inc0.conf

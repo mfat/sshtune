@@ -547,10 +547,20 @@ def evaluate_draft(
             markers[read_marker] = 0
             probed_text = f"SendEnv {read_marker}\n{probed_text}"
             plain = snapshot.write(os.path.join(directory, "plain"))
-            probed = snapshot.write(os.path.join(directory, "probed"), target_text=probed_text)
+            probed = snapshot.write(
+                os.path.join(directory, "probed"), target_text=probed_text,
+                probe_token=token, root_path=context.root_path,
+            )
         else:
             plain = snapshot.write(os.path.join(directory, "plain"))
-            probed = snapshot.write(os.path.join(directory, "probed"), root_text=probed_text)
+            probed = snapshot.write(
+                os.path.join(directory, "probed"), root_text=probed_text,
+                probe_token=token,
+            )
+        # The other files' blocks are marked too: which of them apply is
+        # OpenSSH's answer as well, not sshtune's reading of their headers.
+        file_markers = probed.probes
+        asks_probe = bool(markers or file_markers)
         draft_file, probe_file = plain.config, probed.config
         context_files = dict(plain.real_of)
         context_files.update(probed.real_of)
@@ -567,12 +577,12 @@ def evaluate_draft(
         # twice at once.
         probe_answer: List[tuple] = []
         probe_thread = None
-        if markers and commands:
+        if asks_probe and commands:
             try:
                 probe_answer.append(_query(probe_file, host, run, **query_args))
             except DraftEvaluationCancelled:
                 raise
-        elif markers:
+        elif asks_probe:
 
             def ask_probe() -> None:
                 try:
@@ -595,7 +605,7 @@ def evaluate_draft(
                 **base,
             )
         run.check()
-        if markers and (not probe_answer or probe_answer[0][2]):
+        if asks_probe and (not probe_answer or probe_answer[0][2]):
             # Without the second answer nothing says which blocks apply.
             # Reporting values with every block "skipped" would be a wrong
             # answer; no answer is the honest one.
@@ -606,23 +616,32 @@ def evaluate_draft(
             )
         matched: Set[int] = set()
         read = target is None
+        # Header lines of the other files' blocks that apply, by real file;
+        # a file listed here with a line missing: that block does not apply.
+        applied: Dict[str, Set[int]] = {}
+        for real, _line in file_markers.values():
+            applied.setdefault(os.path.abspath(real), set())
         if probe_answer:
             for entry in probe_answer[0][0].get("sendenv", ()):
                 for name in entry.split():
                     if name == read_marker:
                         read = True
+                    elif name in file_markers:
+                        real, line = file_markers[name]
+                        applied[os.path.abspath(real)].add(line)
                     elif name in markers:
                         matched.add(markers[name])
 
         defaults_values = _builtin_defaults(host, run)
         if target is None:
             lines, sources, includes, complete = _walk(
-                request.text, host, matched, _effective_map(values), system,
+                request.text, host, matched, _effective_map(values), system, applied,
             )
         else:
+            applied[os.path.abspath(target)] = set(matched) if read else set()
             lines, sources, includes, complete = _walk_included(
                 request.text, host, matched if read else None,
-                _effective_map(values), draft_file, target_copy, context_files,
+                _effective_map(values), draft_file, target_copy, context_files, applied,
             )
 
     # ssh -l / -p beat every line of the configuration: those values come
@@ -683,6 +702,7 @@ def _walk_included(
     root_copy: str,
     target_copy: str,
     real_of: Dict[str, str],
+    applied: Optional[Dict[str, Set[int]]] = None,
 ) -> Tuple[
     Tuple[SshConfigDraftLine, ...],
     Tuple[SshConfigDraftSource, ...],
@@ -703,7 +723,9 @@ def _walk_included(
     own = os.path.abspath(target_copy)
     complete = True
     try:
-        entries = earlier_directives(host, root_copy, effective, _whole=True)
+        entries = earlier_directives(
+            host, root_copy, effective, _whole=True, _applied=applied, _real_of=real_of,
+        )
     except Exception:
         logger.warning("Sources of the configuration could not be worked out", exc_info=True)
         entries = []
@@ -760,6 +782,7 @@ def _walk(
     matched: Set[int],
     effective: Dict[str, object],
     system: Optional[str],
+    applied: Optional[Dict[str, Set[int]]] = None,
 ) -> Tuple[
     Tuple[SshConfigDraftLine, ...],
     Tuple[SshConfigDraftSource, ...],
@@ -784,7 +807,7 @@ def _walk(
 
     def take_file(path: str) -> None:
         try:
-            entries = earlier_directives(host, path, effective, _whole=True)
+            entries = earlier_directives(host, path, effective, _whole=True, _applied=applied)
         except Exception:
             logger.warning("Sources in %s could not be worked out", path, exc_info=True)
             entries = []

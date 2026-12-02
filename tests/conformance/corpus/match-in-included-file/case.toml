@@ -1,0 +1,2 @@
+description = "A Match block in an included file sets a value equal to OpenSSH's default: whether it applies is OpenSSH's answer, not a guess from the value (found by test_generated_drafts.py)."
+hosts = ["alias", "web1"]
