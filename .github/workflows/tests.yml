@@ -47,6 +47,10 @@ jobs:
       # has none). Found by SSHTUNE_REQUIRE_SANDBOX: they had been skipping.
       - name: A ~/.ssh for the sandbox to stand in for
         run: mkdir -p ~/.ssh && chmod 700 ~/.ssh
+      # Ubuntu 24.04's AppArmor keeps unprivileged processes from making the
+      # user namespace bwrap needs ("setting up uid map: Permission denied").
+      - name: Let bwrap make its sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Unit tests
         # The draft-parity suite fails, not skips, without its bwrap sandbox.
         env:
