@@ -91,8 +91,31 @@ class DraftEvaluationCancelled(Exception):
     """The evaluation was abandoned: a newer draft took its place."""
 
 
-def _slot(setting: str) -> str:
+def _slot(setting: str, value: str = "") -> str:
+    """The place a line of *setting* with *value* takes: the first line to
+    take a place decides it.
+
+    ProxyJump and ProxyCommand share one, except ``ProxyJump none``: it
+    stops a later ProxyJump but not a later ProxyCommand (OpenSSH 10.2:
+    ``ProxyJump none`` then ``ProxyCommand nc %h %p`` uses ``nc``)."""
+    if setting == "proxyjump" and _unquote(value).strip().lower() == "none":
+        return "proxyjump"
     return _SHARED_SLOTS.get(setting, setting)
+
+
+def _winner(winners: Dict[str, "SshConfigDraftSource"], setting: str):
+    """The line that already decided *setting*, if any."""
+    found = winners.get(_SHARED_SLOTS.get(setting, setting))
+    if found is None and setting == "proxyjump":
+        found = winners.get("proxyjump")         # a ProxyJump none
+    return found
+
+
+def _unquote(value: str) -> str:
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] == '"':
+        return value[1:-1]
+    return value
 
 # keyword (possibly quoted), then its argument
 _CONFIG_LINE_RE = re.compile(r'^("[^"]*"|[^\s=]+)(?:\s*=\s*|\s+|$)(.*)$', re.DOTALL)
@@ -687,10 +710,10 @@ def _walk_included(
         complete = False
     for entry in entries:
         setting = canonical_keyword(str(entry["key"]))
-        if _slot(setting) in winners:
+        if _winner(winners, setting) is not None:
             continue
         path = os.path.abspath(str(entry["file"]))
-        winners[_slot(setting)] = SshConfigDraftSource(
+        winners[_slot(setting, str(entry["value"]))] = SshConfigDraftSource(
             key=setting,
             file="" if path == own else real_of.get(path, str(entry["file"])),
             line=int(entry["line"]),
@@ -718,7 +741,7 @@ def _walk_included(
                 lines.append(SshConfigDraftLine(item.line, SshConfigDraftLineState.ACCUMULATED))
                 continue
             setting = canonical_keyword(item.keyword)
-            winner = winners.get(_slot(setting))
+            winner = _winner(winners, setting)
             if winner is None or (not winner.file and winner.line == item.line):
                 lines.append(SshConfigDraftLine(item.line, SshConfigDraftLineState.APPLIED))
             else:
@@ -768,9 +791,9 @@ def _walk(
             complete[0] = False
         for entry in entries:
             setting = canonical_keyword(str(entry["key"]))
-            if _slot(setting) in winners:
+            if _winner(winners, setting) is not None:
                 continue
-            winners[_slot(setting)] = SshConfigDraftSource(
+            winners[_slot(setting, str(entry["value"]))] = SshConfigDraftSource(
                 key=setting,
                 file=str(entry["file"]),
                 line=int(entry["line"]),
@@ -800,9 +823,11 @@ def _walk(
                 lines.append(SshConfigDraftLine(item.line, SshConfigDraftLineState.ACCUMULATED))
                 continue
             setting = canonical_keyword(item.keyword)
-            winner = winners.get(_slot(setting))
+            winner = _winner(winners, setting)
             if winner is None:
-                winners[_slot(setting)] = SshConfigDraftSource(setting, "", item.line, header)
+                winners[_slot(setting, item.value)] = SshConfigDraftSource(
+                    setting, "", item.line, header,
+                )
                 lines.append(SshConfigDraftLine(item.line, SshConfigDraftLineState.APPLIED))
             else:
                 lines.append(SshConfigDraftLine(
