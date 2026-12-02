@@ -577,3 +577,56 @@ def test_without_a_pin_the_selection_decides(gtk_app, tmp_path, open_root, pump,
     window.reveal_line(window.editor.lines.headers[_block(window, "web").uid])
     window.block_picked(_block(window, "db").uid)
     assert window.target_text() == "db"
+
+
+# -- #7: roots that cannot be read are never written over --------------------------
+
+@pytest.mark.parametrize("kind", ["folder", "unreadable", "not_utf8", "unreadable_include"])
+def test_a_root_that_cannot_be_read_is_never_saved_over(gtk_app, tmp_path, pump, wait, kind):
+    import os
+
+    if kind.startswith("unreadable") and (os.name == "nt" or os.geteuid() == 0):
+        pytest.skip("POSIX modes, not root")
+    root = tmp_path / "config"
+    inc = tmp_path / "inc.conf"
+    if kind == "folder":
+        root.mkdir()
+    elif kind == "unreadable":
+        root.write_text("Host a\n")
+        root.chmod(0)
+    elif kind == "not_utf8":
+        root.write_bytes(b"Host \xff\xfe\n")
+    else:
+        inc.write_text("Host b\n")
+        inc.chmod(0)
+        root.write_text(f"Include {inc}\nHost a\n")
+    try:
+        window = gtk_app.open_root(str(root))
+        assert wait(lambda: window.file_banner.get_revealed(), 5)
+        assert not window._loaded and not window.save_button.get_sensitive()
+        window.save()                                   # asked anyway: nothing
+        pump(0.5)
+    finally:
+        for path in (root, inc):
+            if path.exists() and not path.is_dir():
+                path.chmod(0o600)
+    if kind == "not_utf8":
+        assert root.read_bytes() == b"Host \xff\xfe\n"
+    elif kind != "folder":
+        assert root.read_text().endswith("Host a\n")
+
+
+def test_a_missing_root_opens_empty_and_is_created_private(gtk_app, tmp_path, pump, wait):
+    import os
+    import stat as st
+
+    root = tmp_path / "new" / "config"
+    window = gtk_app.open_root(str(root))
+    assert wait(lambda: window._loaded) and window.editor.text == ""
+    window.editor.replace_text("Host web\n    Port 2201\n")
+    window._after_structure()
+    window.save()
+    assert wait(lambda: root.exists() and not window._saving and not window.dirty)
+    assert root.read_text() == "Host web\n    Port 2201\n"
+    if os.name != "nt":
+        assert st.S_IMODE(os.stat(root).st_mode) == 0o600
