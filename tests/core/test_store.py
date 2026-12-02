@@ -111,3 +111,42 @@ def test_a_linked_root_is_watched_as_link_and_file(tmp_path):
     link.symlink_to(real)
     paths = set(ConfigStore(link).watch_paths())
     assert {link, real} <= paths
+
+
+def test_a_concurrent_write_is_never_overwritten(tmp_path):
+    """Another program writes the file after the save checked its revision
+    and kept its backup, right before the replacement: the save stops, and
+    the other program's text stays."""
+    from sshtune.core.backups import BackupStore
+
+    root = tmp_path / "config"
+    root.write_text("Host a\n")
+
+    class WritesMeanwhile(BackupStore):
+        def save(self, path, data, mode):
+            kept = super().save(path, data, mode)
+            root.write_text("Host theirs\n")
+            return kept
+
+    store = ConfigStore(root, backups=WritesMeanwhile(tmp_path / "kept"))
+    text = store.get_text()
+    with pytest.raises(SshtuneError) as raised:
+        store.replace_text("Host mine\n", text.revision)
+    assert raised.value.code is ErrorCode.STALE_EDITOR
+    assert root.read_text() == "Host theirs\n"
+
+
+@pytest.mark.parametrize("raw", [
+    "Host\n",                                   # no pattern
+    'Host "unterminated\n    User x\n',         # an unclosed quote
+    "    \tUser x\n=Port\nNotAKeyword yes\n",   # odd spacing, no keyword, unknown keyword
+    "Match\nInclude\n",                         # arguments missing
+])
+def test_malformed_input_is_still_read_and_kept(tmp_path, raw):
+    root = tmp_path / "config"
+    root.write_text(raw)
+    store = ConfigStore(root)
+    text = store.get_text()
+    assert text.text == raw
+    store.replace_text(text.text, text.revision)
+    assert root.read_text() == raw

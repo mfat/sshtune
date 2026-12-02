@@ -735,3 +735,23 @@ def test_sources_from_other_files_are_marked_inferred(tmp_path):
     sources = {s.key: s for s in evaluation.sources}
     assert sources["user"].inferred is False and sources["user"].file == ""
     assert sources["port"].inferred is True and sources["port"].file == str(included)
+
+
+def test_openssh_s_second_pass_is_its_own_answer(tmp_path):
+    """Match final (and canonical) make OpenSSH read the configuration
+    twice; the evaluation is that answer, value for value."""
+    _as_user_folder(tmp_path)
+    draft = (
+        "Host web\n    User first\n    HostName web.example.internal\n"
+        "Match final host web.example.internal\n    Port 2299\n"
+        "Match canonical\n    ServerAliveInterval 7\n"
+        "Match final\n    User final\n"
+    )
+    evaluation = _isolated(tmp_path, draft, host="web")
+    assert evaluation.evaluated, evaluation.errors
+    config = tmp_path / "saved"
+    config.write_text(draft)
+    assert _pairs(evaluation) == _ssh_g(["-F", str(config)], "web")
+    values = dict(_pairs(evaluation))
+    assert (values["port"], values["user"], values["serveraliveinterval"]) == (
+        "2299", "first", "7")
