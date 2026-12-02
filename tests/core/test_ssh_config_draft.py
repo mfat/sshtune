@@ -276,6 +276,10 @@ def test_default_mode_draft_matches_the_saved_launch(tmp_path):
     assert sources["serveraliveinterval"] == ("/etc/ssh/ssh_config", "Host *")
     assert sources["port"][0].endswith("conf.d/work.conf")
     assert sources["serveralivecountmax"] == ("", "Host *")
+    # The system file's relative Include reads /etc/ssh/ssh_config.d, not
+    # the ~/.ssh folder of the same name (whose LogLevel ssh never reads).
+    assert sources["compression"] == ("/etc/ssh/ssh_config.d/10-site.conf", "Host *")
+    assert "loglevel" not in sources
 
 
 def test_a_saved_command_waits_for_trust_in_the_real_launch_context(tmp_path):

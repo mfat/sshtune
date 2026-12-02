@@ -567,6 +567,13 @@ def earlier_directives(
     if not host or not root_path:
         return []
     root = os.path.abspath(os.path.expanduser(str(root_path)))
+    # OpenSSH resolves a relative Include of the system-wide file, and of
+    # every file it includes, next to that file (/etc/ssh), not in ~/.ssh.
+    system = openssh_system_config()
+    system_base = (
+        os.path.dirname(root)
+        if system and os.path.abspath(system) == root else None
+    )
     host_lower = host.lower()
     found: Dict[str, Dict[str, object]] = {}
     seen_keys: Set[str] = set()
@@ -597,7 +604,7 @@ def earlier_directives(
         )
         if lines is None:
             return
-        base_dir = (
+        base_dir = system_base or (
             cache.include_base(root, absolute) if cache is not None
             else include_base_dir(root, absolute)
         )
