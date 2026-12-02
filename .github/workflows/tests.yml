@@ -6,12 +6,22 @@ name: Tests
 on:
   push:
   pull_request:
+  # release.yml builds every package from one commit, and makes the tag
+  # and the release only once all of them are built.
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to build
+        type: string
+        required: true
 
 jobs:
   tests:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
       - name: Install dependencies
         run: |
           # Mirrors answer 503 now and then; retry instead of failing the run.

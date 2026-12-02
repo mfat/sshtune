@@ -2,22 +2,29 @@ name: Windows
 
 # Tests sshtune on Windows (python.org Python + gvsbuild GTK 4; unit tests,
 # connection tests against Windows' own sshd, real-GTK window tests) on every
-# push; on tags and manual runs it also builds the app folder, the installer
+# push; on releases and manual runs it also builds the app folder, the installer
 # and a portable zip and smoke-tests the bundle. Tags attach the installer
 # and zip to their release.
 on:
   push:
     branches: [main]
-    tags: ['v*']
     paths-ignore: ['README.md', 'docs/**']
   workflow_dispatch:
+  # release.yml builds every package from one commit, and makes the tag
+  # and the release only once all of them are built.
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to build
+        type: string
+        required: true
 
 permissions:
   contents: write
 
 # A newer push replaces a run still going (manual runs are kept).
 concurrency:
-  group: windows-${{ github.event_name }}-${{ github.ref }}
+  group: windows-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
@@ -25,13 +32,15 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 60
     env:
-      # The app, installer and zip: tags and manual runs only; a push runs the tests.
-      BUILD: ${{ startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' }}
+      # The app, installer and zip: releases and manual runs only; a push runs the tests.
+      BUILD: ${{ github.event_name == 'workflow_dispatch' }}
     defaults:
       run:
         shell: pwsh
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/setup-python@v5
         with:
@@ -124,13 +133,3 @@ jobs:
             ${{ env.SSHTUNE_RIG_DIR }}/*.log
           if-no-files-found: ignore
 
-      - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v1
-        with:
-          files: |
-            build/windows/sshtune-*-setup.exe
-            build/windows/sshtune-*-portable.zip
-          generate_release_notes: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

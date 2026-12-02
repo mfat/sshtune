@@ -1,13 +1,17 @@
 name: Publish to the AUR
 
-# A pushed tag v* pins the PKGBUILD to that tag's tarball, commits it to main
+# A release (release.yml) pins the PKGBUILD to that tag's tarball, commits it to main
 # and publishes it to the AUR package `sshtune`. Nothing on the AUR side
 # follows releases: AUR helpers only see a new version once a new .SRCINFO is
 # pushed. Run it by hand (workflow_dispatch) to republish a version.
 on:
-  push:
-    tags:
-      - 'v*'
+  # Called by release.yml once the release is made.
+  workflow_call:
+    inputs:
+      version:
+        description: Version to publish (e.g. 0.2.1)
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       version:

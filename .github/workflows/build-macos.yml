@@ -7,8 +7,14 @@ name: macOS
 # gtkghostty before any test can run. Tags, and manual runs
 # (gh workflow run build-macos.yml) after macOS-related changes.
 on:
-  push:
-    tags: ['v*']
+  # release.yml builds every package from one commit, and makes the tag
+  # and the release only once all of them are built.
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to build
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       homebrew_core_snapshot:
@@ -21,7 +27,7 @@ permissions:
 
 # A newer push replaces a run still going.
 concurrency:
-  group: macos-${{ github.ref }}
+  group: macos-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -30,14 +36,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # A push tests on Apple silicon only; tags and manual runs on Intel too.
-        include: ${{ fromJSON((startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')
+        # A push tests on Apple silicon only; releases and manual runs on Intel too.
+        include: ${{ fromJSON((github.event_name == 'workflow_dispatch')
           && '[{"runner":"macos-15","arch":"aarch64"},{"runner":"macos-15-intel","arch":"x86_64"}]'
           || '[{"runner":"macos-15","arch":"aarch64"}]') }}
     runs-on: ${{ matrix.runner }}
     env:
-      # The app and DMG: tags and manual runs only; a push runs the tests.
-      BUILD: ${{ startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' }}
+      # The app and DMG: releases and manual runs only; a push runs the tests.
+      BUILD: ${{ github.event_name == 'workflow_dispatch' }}
       HOMEBREW_NO_INSTALL_FROM_API: 1
       HOMEBREW_NO_AUTO_UPDATE: 1
       HOMEBREW_NO_INSTALL_UPGRADE: 1
@@ -45,6 +51,8 @@ jobs:
       HOMEBREW_NO_BOTTLE_SOURCE_FALLBACK: 1
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       # Pinned like SSH Pilot's macOS build: the bundle ships whatever
       # Homebrew has, and GTK 4.24.0 drops the arrow keys and other
@@ -150,11 +158,3 @@ jobs:
             smoke/
           if-no-files-found: ignore
 
-      - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v1
-        with:
-          files: dist/sshtune-*-macos-*.dmg
-          generate_release_notes: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

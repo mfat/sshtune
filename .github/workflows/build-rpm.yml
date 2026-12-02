@@ -1,10 +1,15 @@
 name: Build RPM Package
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
+  # release.yml builds every package from one commit, and makes the tag
+  # and the release only once all of them are built.
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to build
+        type: string
+        required: true
 
 permissions:
   contents: write
@@ -26,6 +31,8 @@ jobs:
         run: dnf install -y git-core
 
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Install build dependencies
         run: |
@@ -97,13 +104,3 @@ jobs:
           name: rpm-packages-${{ steps.version.outputs.version }}-${{ matrix.runner }}
           path: artifacts/sshtune-[0-9]*.rpm
 
-      - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v1
-        with:
-          files: |
-            artifacts/sshtune-[0-9]*.x86_64.rpm
-            artifacts/sshtune-[0-9]*.aarch64.rpm
-          generate_release_notes: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,128 @@
+name: Release
+
+# The only way a version is released. Run it by hand (Actions > Release >
+# Run workflow) with the version, once main carries it everywhere (see
+# docs/releasing.md). It builds every package from one commit, and only
+# when the tests and every build succeed does it make the tag and the
+# GitHub release, with all packages attached, and publish to the AUR. A
+# failure anywhere leaves no tag, no release and no AUR update behind.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, without the v (e.g. 0.2.1)
+        required: true
+      prerelease:
+        description: Mark it a pre-release
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The version is everywhere, the tag is new, the notes are written
+        id: check
+        env:
+          VERSION: ${{ inputs.version }}
+        run: scripts/check-release.sh "$VERSION" >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: prepare
+    uses: ./.github/workflows/tests.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+
+  deb:
+    needs: prepare
+    uses: ./.github/workflows/build-deb.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+
+  rpm:
+    needs: prepare
+    uses: ./.github/workflows/build-rpm.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+
+  appimage:
+    needs: prepare
+    uses: ./.github/workflows/build-appimage.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+
+  macos:
+    needs: prepare
+    uses: ./.github/workflows/build-macos.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+
+  windows:
+    needs: prepare
+    uses: ./.github/workflows/windows.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+
+  publish:
+    needs: [prepare, tests, deb, rpm, appimage, macos, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: built
+      - name: Every package, or no release
+        run: |
+          set -eu
+          mkdir release
+          find built -type f \( -name 'sshtune_*.deb' -o -name 'sshtune-[0-9]*.x86_64.rpm' \
+            -o -name 'sshtune-[0-9]*.aarch64.rpm' -o -name 'sshtune-*.AppImage' \
+            -o -name 'sshtune-*-macos-*.dmg' -o -name 'sshtune-*-setup.exe' \
+            -o -name 'sshtune-*-portable.zip' \) -exec cp {} release/ \;
+          ls -l release
+          count() { find release -name "$1" | wc -l; }
+          for need in '*_amd64.deb:1' '*_arm64.deb:1' '*.x86_64.rpm:1' '*.aarch64.rpm:1' \
+                      '*.AppImage:1' '*-macos-*.dmg:2' '*-setup.exe:1' '*-portable.zip:1'; do
+            pattern=${need%:*}; want=${need##*:}
+            got=$(count "$pattern")
+            if [ "$got" != "$want" ]; then
+              echo "::error::$pattern: $got built, $want expected"; exit 1
+            fi
+          done
+          for file in release/*; do
+            case "$file" in *"${{ inputs.version }}"*) ;; *)
+              echo "::error::$file is not version ${{ inputs.version }}"; exit 1;;
+            esac
+          done
+      - name: Tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          set -eu
+          flag=""
+          if [ "${{ inputs.prerelease }}" = "true" ]; then flag="--prerelease"; fi
+          gh release create "v$VERSION" release/* --target "$SHA" \
+            --title "sshtune $VERSION" --notes-file "docs/releases/$VERSION.md" $flag
+
+  aur:
+    needs: publish
+    uses: ./.github/workflows/aur.yml
+    with:
+      version: ${{ inputs.version }}
+    secrets: inherit
