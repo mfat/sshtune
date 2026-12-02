@@ -39,7 +39,8 @@ def test_the_exact_bytes_and_mode_are_kept(tmp_path, kept):
     assert (backup.size, backup.path) == (len(original), str(root))
     if sys.platform != "win32":                   # no POSIX modes there
         assert backup.mode == 0o640
-    assert stat.S_IMODE(os.stat(root).st_mode) == 0o640    # the saved file keeps its mode
+    if sys.platform != "win32":                   # no POSIX modes there
+        assert stat.S_IMODE(os.stat(root).st_mode) == 0o640    # the saved file keeps its mode
     assert store.backup_text(backup) == original.decode("utf-8")
     # Private, and nowhere near the configuration.
     assert sorted(os.listdir(tmp_path)) == ["config", "kept"]
