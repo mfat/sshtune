@@ -471,6 +471,17 @@ def test_openssh_names_the_lines_not_the_rules(tmp_path, monkeypatch):
     assert lines[8].state is SshConfigDraftLineState.SHADOWED and lines[8].decided_line == 4
 
 
+def test_a_quoted_sendenv_removal_is_a_removal():
+    """SendEnv "-LANG" removes LANG as SendEnv -LANG does, so SendEnv lines
+    keep their own values: a tag would turn the removal into an addition."""
+    from sshtune.core.ssh_config_tags import Tagger
+
+    text = 'Host *\n    SendEnv LANG\n    SendEnv "-LANG"\n'
+    tagger = Tagger.for_texts("ab", [text], ())
+    assert tagger.sendenv_removal
+    assert tagger.tag(text, "") == text and "sendenv" not in tagger.tagged_keys
+
+
 def test_a_tag_openssh_refuses_falls_back_to_the_rules(tmp_path, monkeypatch):
     """Should an OpenSSH refuse a tag value, the answer still comes: the
     lines are named by the rules, as before tags."""

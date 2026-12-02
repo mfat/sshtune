@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from .keywords import canonical_keyword
-from .ssh_config_document import split_config_lines
+from .ssh_config_document import _openssh_argv_split, split_config_lines
 
 #: How each option is tagged.
 _KINDS = {
@@ -96,6 +96,13 @@ class TaggedLine:
     block: str
 
 
+def _args(value: str) -> Tuple[str, ...]:
+    try:
+        return tuple(_openssh_argv_split(value, comments=True))
+    except ValueError:
+        return tuple(value.split())
+
+
 @dataclass
 class Tagger:
     """Tags the lines of every file of one evaluation (see the module)."""
@@ -119,7 +126,7 @@ class Tagger:
             for raw in split_config_lines(text or "", keepends=True):
                 match = _OPTION_RE.match(raw)
                 if match and canonical_keyword(match["keyword"]) == "sendenv" and any(
-                    word.startswith("-") for word in match["value"].split()
+                    word.startswith("-") for word in _args(match["value"])
                 ):
                     removal = True
         return cls(token.lower(), tuple(commands), removal)
