@@ -482,15 +482,38 @@ def _widest(widget, limit):
         return []
     if needed <= limit:
         return []
-    text = ""
-    for getter in ("get_label", "get_text", "get_title", "get_subtitle"):
+    parts = []                              # side by side, each narrower
+    child = widget.get_first_child()
+    while child is not None:
+        if child.get_mapped():
+            try:
+                width = child.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+            except Exception:
+                width = -1
+            parts.append((type(child).__name__, child.get_name(), width, _text_in(child)))
+        child = child.get_next_sibling()
+    return [(type(widget).__name__, widget.get_name(), needed, _text_in(widget), parts)]
+
+
+def _text_in(widget, depth=0):
+    """The first text shown in *widget* or under it."""
+    for getter in ("get_label", "get_text", "get_title", "get_tooltip_text"):
         if hasattr(widget, getter):
             try:
-                text = getter + "=" + repr((getattr(widget, getter)() or "")[:120])
-                break
+                text = getattr(widget, getter)()
             except TypeError:
-                pass
-    return [(type(widget).__name__, needed, text)]
+                text = None
+            if text:
+                return text[:80]
+    if depth < 6:
+        child = widget.get_first_child()
+        while child is not None:
+            if child.get_mapped():
+                text = _text_in(child, depth + 1)
+                if text:
+                    return text
+            child = child.get_next_sibling()
+    return ""
 
 
 def test_no_page_needs_more_width_than_the_window_allows(gtk_app, tmp_path, open_root,
