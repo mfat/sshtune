@@ -1,0 +1,4 @@
+description = "This machine's own /etc/ssh client configuration as it ships (a distribution's Includes and defaults), under a user configuration."
+hosts = ["web1", "github.com"]
+launches = ["default"]
+system = "host"

@@ -127,7 +127,15 @@ def check_claims(claims, launched_pairs, ask):
         seen.add((path, number, printed, expect))
         before = values_of(launched_pairs, printed)
         original, changed, marked = altered(path, number, keyword, before)
-        with open(path, "wb") as handle:
+        try:
+            handle = open(path, "r+b")
+        except OSError:
+            # Outside what the test may alter (Fedora's 50-redhat.conf
+            # includes /etc/crypto-policies, read-only in the sandbox):
+            # the claim cannot be put to OpenSSH here.
+            continue
+        with handle:
+            handle.truncate(0)
             handle.write(changed)
         try:
             after = ask()

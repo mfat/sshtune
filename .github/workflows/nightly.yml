@@ -1,37 +1,68 @@
-name: Nightly conformance search
+name: Nightly conformance
 
-# The ordinary runs check a fixed sample of generated configurations and
-# edits (tests/conformance/test_generated_drafts.py, derandomized). This one
-# searches fresh ones every night. A failure prints the shrunk example: add
-# it to tests/conformance/corpus as a permanent case, then fix it.
+# Every night, on each distribution's own OpenSSH (and its own /etc/ssh, in
+# the corpus case "host-system-config"):
+#   * the corpus: drafts against a real save, and the lines named behind
+#     each value (tests/conformance/test_draft_parity.py, in bwrap);
+#   * a search of fresh generated configurations and edits
+#     (tests/conformance/test_generated_drafts.py).
+# The ordinary push runs check a fixed sample on Ubuntu 24.04 only. A
+# failure here prints the case or the shrunk example: add it to
+# tests/conformance/corpus as a permanent case, then fix it.
 on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
     inputs:
       examples:
-        description: "Generated examples to search"
-        default: "600"
+        description: "Generated examples to search per distribution"
+        default: "400"
 
 jobs:
-  search:
+  conformance:
+    name: ${{ matrix.image }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: ubuntu:24.04          # OpenSSH 9.6: the documented minimum
+            install: >-
+              apt-get update && apt-get install -y python3 python3-pytest
+              python3-hypothesis openssh-client bubblewrap
+          - image: debian:trixie
+            install: >-
+              apt-get update && apt-get install -y python3 python3-pytest
+              python3-hypothesis openssh-client bubblewrap
+          - image: fedora:latest         # crypto-policies in /etc/ssh/ssh_config.d
+            install: >-
+              dnf install -y python3 python3-pytest python3-hypothesis
+              openssh-clients bubblewrap
+          - image: archlinux:latest      # the newest upstream release, soonest
+            install: >-
+              pacman -Syu --noconfirm python python-pytest python-hypothesis
+              openssh bubblewrap
+    container:
+      image: ${{ matrix.image }}
+      # bwrap needs to make its namespaces inside the container.
+      options: --privileged
     steps:
       - uses: actions/checkout@v4
       - name: Install dependencies
-        run: |
-          echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
-          sudo apt-get update
-          sudo apt-get install -y python3-gi openssh-client bubblewrap \
-            python3-pytest python3-hypothesis
+        run: ${{ matrix.install }}
       - name: OpenSSH version
         run: ssh -V
+      - name: A ~/.ssh for the sandbox to stand in for
+        run: |
+          home=$(python3 -c 'import os, pwd; print(pwd.getpwuid(os.getuid()).pw_dir)')
+          mkdir -p "$home/.ssh" && chmod 700 "$home/.ssh"
       - name: Corpus (sandboxed draft parity and named lines)
         env:
           SSHTUNE_REQUIRE_SANDBOX: "1"
         run: python3 -m pytest -q -rs tests/conformance/test_draft_parity.py
       - name: Generated configurations and edits
+        if: success() || failure()
         env:
-          SSHTUNE_PROPERTY_EXAMPLES: ${{ inputs.examples || '600' }}
+          SSHTUNE_PROPERTY_EXAMPLES: ${{ inputs.examples || '400' }}
         run: python3 -m pytest -q -rs tests/conformance/test_generated_drafts.py

@@ -28,7 +28,11 @@ Every case under ``corpus/`` is run for each launch it lists: ``default``
   versions).
 * ``draft``: the edited text, as bytes (CRLF, a BOM: kept as they are).
 * ``user/``: ``~/.ssh`` as saved; ``user/config`` is the saved root.
-* ``system/``: ``/etc/ssh``; empty when absent.
+* ``system/``: ``/etc/ssh``; empty when absent. With ``system = "host"``
+  in ``case.toml``, a copy of this machine's own client configuration
+  (``/etc/ssh/ssh_config`` and ``ssh_config.d/``) instead: a distribution's
+  defaults (Fedora's crypto-policies Include, Debian's SendEnv), read as
+  they ship. The copy, never the real file, is what the checks alter.
 
 The second test checks the lines sshtune names, against the same saved
 files: each line named as a value's source, or as collected with others,
@@ -126,7 +130,10 @@ def _run_case(tmp_path, folder, spec, launch):
     fake_user = tmp_path / "user_ssh"
     fake_system = tmp_path / "etc_ssh"
     _copy_tree(folder / "user", fake_user, 0o600, 0o700)
-    _copy_tree(folder / "system", fake_system, 0o644, 0o755)
+    if spec.get("system") == "host":
+        _copy_host_client_config(fake_system)
+    else:
+        _copy_tree(folder / "system", fake_system, 0o644, 0o755)
     # Symlinks are made where the sandbox sees them: a target under ~/.ssh
     # is named as the sandbox names it.
     for link, target in spec.get("links", {}).items():
@@ -181,6 +188,30 @@ def _run_case(tmp_path, folder, spec, launch):
     )
     assert result.returncode == 0, result.stderr
     return queries, json.loads(result.stdout.strip().splitlines()[-1])
+
+
+def _copy_host_client_config(dest: Path) -> None:
+    """This machine's ssh client configuration, as far as it can be read
+    (the server's files and host keys are not the client's)."""
+    dest.mkdir(parents=True, exist_ok=True)
+    source = Path("/etc/ssh")
+    wanted = [source / "ssh_config"]
+    if (source / "ssh_config.d").is_dir():
+        wanted += sorted((source / "ssh_config.d").rglob("*"))
+    for path in wanted:
+        out = dest / path.relative_to(source)
+        if path.is_dir():
+            out.mkdir(parents=True, exist_ok=True)
+            continue
+        try:
+            data = path.read_bytes()
+        except OSError:
+            continue
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(data)
+        out.chmod(0o644)
+    for directory in [dest, *(p for p in dest.rglob("*") if p.is_dir())]:
+        directory.chmod(0o755)
 
 
 @pytest.mark.parametrize("folder, spec, launch", _cases())

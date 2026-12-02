@@ -1,0 +1,7 @@
+Host web1
+    User deploy
+    Port 2201
+    SendEnv LC_ALL
+
+Host *
+    ServerAliveInterval 30
