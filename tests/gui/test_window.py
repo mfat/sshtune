@@ -537,16 +537,26 @@ def test_no_page_needs_more_width_than_the_window_allows(gtk_app, tmp_path, open
     assert window.banner.get_revealed()
     minimum = acw._MIN_WIDTH
     assert window.get_size_request()[0] == minimum
+    if window.is_maximized():
+        window.unmaximize()
     window.set_default_size(minimum, 700)
-    pump(1.0)
+    # The narrow layout applies once the window is that narrow: wait for it,
+    # and say so if this platform's window never shrinks.
+    assert wait(lambda: window.get_width() <= minimum, 5), (
+        f"asked for {minimum} px, the window stays {window.get_width()} px wide "
+        f"(maximized: {window.is_maximized()})"
+    )
+    pump(0.5)
     for block in window.editor.blocks:
         window.select_block(block.uid)
         for page in ("structured", "effective", "raw"):
             window.show_page(page)
             pump(0.3)
             needed = window.get_content().measure(Gtk.Orientation.HORIZONTAL, -1)[0]
-            assert needed <= minimum, (page, block.patterns, needed,
-                                       _widest(window.get_content(), minimum))
+            if needed > minimum:                    # in full: pytest cuts a long repr
+                import pprint
+                pytest.fail(f"{page} page of {block.patterns!r} needs {needed} px:\n"
+                            + pprint.pformat(_widest(window.get_content(), minimum), width=120))
     window.set_default_size(300, 700)                # asked narrower: not given
     pump(0.6)
     content = window.get_content()
