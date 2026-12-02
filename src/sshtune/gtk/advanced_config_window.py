@@ -85,7 +85,10 @@ _CHECK_HOST = "sshtune-config-check"
 #: (its summary tiles) and the sidebar at least 220, so at 760-885 px
 #: the content did not fit (found by the GUI tests at 800 px).
 _NARROW_BELOW = 900
-_MIN_WIDTH, _MIN_HEIGHT = 360, 420
+#: The narrowest the window goes: what its narrow layout needs (the header
+#: bar and the Directives page at most; tests/gui/test_window.py checks
+#: every page against it). Narrower, content was cut off (#10).
+_MIN_WIDTH, _MIN_HEIGHT = 520, 420
 
 #: How long the draft must have stood before its hosts are asked about ahead
 #: of time, and how many of them are: beyond that, a host is asked about
@@ -188,6 +191,19 @@ def _answer_key(host: str, user: Optional[str] = None, port: Optional[int] = Non
     line that can change it (``-l``, ``-p`` and the host). Every lookup,
     prefetch and readiness check builds its key here."""
     return (host, user, port)
+
+
+def icon_or_label(icon: str, label: str, narrow: list) -> Gtk.Widget:
+    """A button's child: *label*, or only *icon* in a narrow window (the
+    pair is added to *narrow*, whose breakpoint swaps them)."""
+    box = Gtk.Box(spacing=6)
+    image = Gtk.Image.new_from_icon_name(icon)
+    image.set_visible(False)
+    text = Gtk.Label(label=label, use_underline=True)
+    box.append(image)
+    box.append(text)
+    narrow.append((image, text))
+    return box
 
 
 def split_target(text: str) -> tuple:
@@ -360,6 +376,10 @@ class AdvancedConfigBase:
         self.raw = RawView(self)
         self.stack = Adw.ViewStack()
         self.stack.set_vexpand(True)
+        if self.stack.find_property("hhomogeneous") is not None:
+            # As wide as the page shown, not the widest page (libadwaita
+            # 1.7+; before, _MIN_WIDTH covers the widest page anyway).
+            self.stack.set_property("hhomogeneous", False)
         for name, widget, title, icon in (
             ("structured", self.structured, _("Directives"), "sshtune-directives-symbolic"),
             ("effective", self.effective, _("Effective"), "sshtune-effective-symbolic"),
@@ -392,10 +412,16 @@ class AdvancedConfigBase:
         self.redo_button.connect("clicked", lambda *_a: self.redo())
         header.pack_start(self.undo_button)
         header.pack_start(self.redo_button)
+        #: (icon, label) pairs of header buttons that show only their icon
+        #: in a narrow window.
+        self._narrow_icons: list = []
         # The host's own end of the bar (the app's main menu): first, so it
         # stands at the far end.
         self._host_header_end(header)
-        self.save_button = Gtk.Button(label=_("Save"), tooltip_text=_("Save") + " (Ctrl+S)")
+        self.save_button = Gtk.Button(
+            child=icon_or_label("document-save-symbolic", _("Save"), self._narrow_icons),
+            tooltip_text=_("Save") + " (Ctrl+S)",
+        )
         self.save_button.add_css_class("suggested-action")
         self.save_button.connect("clicked", lambda *_a: self.save())
         header.pack_end(self.save_button)
@@ -463,6 +489,13 @@ class AdvancedConfigBase:
         narrow.add_setter(self.switcher_bar, "reveal", True)
         if self.split is not None:
             narrow.add_setter(self.split, "collapsed", True)
+        for image, label in self._narrow_icons:
+            narrow.add_setter(image, "visible", True)
+            narrow.add_setter(label, "visible", False)
+        narrow.add_setter(self.problems_label, "visible", False)
+        narrow.add_setter(self.problems_count, "visible", True)
+        narrow.connect("apply", lambda *_a: self.effective.set_compact(True))
+        narrow.connect("unapply", lambda *_a: self.effective.set_compact(False))
         self.add_breakpoint(narrow)
 
     def _embedded_header(self, header: Adw.HeaderBar) -> Gtk.Widget:
@@ -2174,6 +2207,9 @@ class AdvancedConfigBase:
         box = Gtk.Box(spacing=6)
         box.append(Gtk.Image.new_from_icon_name("dialog-warning-symbolic"))
         box.append(self.problems_label)
+        # In a narrow window the count alone (the tooltip says the rest).
+        self.problems_count = Gtk.Label(visible=False)
+        box.append(self.problems_count)
         self.problems_button = Gtk.MenuButton(child=box, popover=popover)
         self.problems_button.add_css_class("flat")
         self.problems_button.set_visible(False)
@@ -2246,6 +2282,7 @@ class AdvancedConfigBase:
             row._file = "" if finding.file == root else finding.file
             self.problems_list.append(row)
         self.problems_label.set_label(messages.problems_title(len(problems)))
+        self.problems_count.set_label(str(len(problems)))
         self.problems_button.set_tooltip_text(messages.problems_title(len(problems)))
         self.problems_button.set_visible(bool(problems))
 

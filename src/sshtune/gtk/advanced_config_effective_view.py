@@ -16,6 +16,8 @@ the bulk of the delay.
 """
 from __future__ import annotations
 
+import weakref
+
 from dataclasses import dataclass
 from gettext import gettext as _
 from typing import Dict, List, Optional
@@ -153,9 +155,12 @@ class EffectiveItem(GObject.Object):
 
 
 #: Widths of the fixed columns, in characters, shared by the rows and the
-#: header above them so the titles sit over their columns.
+#: header above them so the titles sit over their columns; narrower in a
+#: narrow window (both ellipsize, the full text in the tooltip).
 _KEY_CHARS = 24
 _SOURCE_CHARS = 34
+_COMPACT_KEY_CHARS = 14
+_COMPACT_SOURCE_CHARS = 14
 
 
 def _header_over(template: Gtk.Widget, title: str, *, in_button: bool = False) -> Gtk.Widget:
@@ -258,8 +263,6 @@ class _EffectiveCell:
         self.box.append(self.warning)
         self.key = Gtk.Label(xalign=0)
         self.key.add_css_class("monospace")
-        self.key.set_width_chars(_KEY_CHARS)
-        self.key.set_max_width_chars(_KEY_CHARS)
         self.key.set_ellipsize(Pango.EllipsizeMode.END)
         self.key.set_valign(Gtk.Align.START)
         self.box.append(self.key)
@@ -280,11 +283,18 @@ class _EffectiveCell:
         self.source.set_valign(Gtk.Align.CENTER)
         self.label = Gtk.Label(xalign=0)
         self.label.set_ellipsize(Pango.EllipsizeMode.START)
-        self.label.set_width_chars(_SOURCE_CHARS)
-        self.label.set_max_width_chars(_SOURCE_CHARS)
         self.source.set_child(self.label)
         self.source.connect("clicked", self._on_source_clicked)
         self.box.append(self.source)
+        self.set_compact(False)
+
+    def set_compact(self, compact: bool) -> None:
+        key = _COMPACT_KEY_CHARS if compact else _KEY_CHARS
+        source = _COMPACT_SOURCE_CHARS if compact else _SOURCE_CHARS
+        self.key.set_width_chars(key)
+        self.key.set_max_width_chars(key)
+        self.label.set_width_chars(source)
+        self.label.set_max_width_chars(source)
 
     def _on_source_clicked(self, *_args) -> None:
         item = self.item
@@ -346,6 +356,9 @@ class EffectiveView(Gtk.Box):
     def __init__(self, controller) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.controller = controller
+        #: Narrow window: narrower fixed columns, the search under the chips.
+        self.compact = False
+        self._cells: "weakref.WeakSet[_EffectiveCell]" = weakref.WeakSet()
         # The page scrolls as one, as Directives does: the host field, the
         # summary, the table and Matching Order. The filter chips are
         # pinned: scrolled past the top, they move to a bar over the page
@@ -396,6 +409,10 @@ class EffectiveView(Gtk.Box):
         self._filter_kind = ALL
         self._filter = Gtk.CustomFilter.new(self._match)
         self.chips = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        #: The filter chips themselves; the search sits beside them, or
+        #: under them in a narrow window.
+        self.chip_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.chips.append(self.chip_row)
         self._chips: Dict[str, Gtk.ToggleButton] = {}
         group = None
         for kind in (ALL, THIS_BLOCK, OTHER, DEFAULT, ATTENTION):
@@ -404,11 +421,11 @@ class EffectiveView(Gtk.Box):
             chip.connect("toggled", self._on_chip)
             group = group or chip
             self._chips[kind] = chip
-            self.chips.append(chip)
+            self.chip_row.append(chip)
         self._chips[ALL].set_active(True)
         self._filter_kind = ALL
-        spacer = Gtk.Box(hexpand=True)
-        self.chips.append(spacer)
+        self.chips_spacer = Gtk.Box(hexpand=True)
+        self.chips.append(self.chips_spacer)
         self.chips.append(self.search)              # the controls, together
         #: Where the chips sit while not pinned; it keeps their height
         #: while they are, so the page does not jump.
@@ -671,9 +688,30 @@ class EffectiveView(Gtk.Box):
             GLib.timeout_add(1200, lambda: (outer.remove_css_class("advcfg-row-flash"), False)[1])
         return False
 
+    def _new_cell(self) -> "_EffectiveCell":
+        cell = _EffectiveCell(self.controller)
+        cell.set_compact(self.compact)
+        self._cells.add(cell)
+        return cell
+
+    def set_compact(self, compact: bool) -> None:
+        """Lay the page out for a narrow window (the window's breakpoint),
+        so that it never asks for more width than the window allows."""
+        if compact == self.compact:
+            return
+        self.compact = compact
+        for cell in list(self._cells):
+            cell.set_compact(compact)
+        self.search.set_width_chars(12 if compact else 24)
+        self.chips_spacer.set_visible(not compact)
+        self.chips.set_orientation(
+            Gtk.Orientation.VERTICAL if compact else Gtk.Orientation.HORIZONTAL
+        )
+        self.chip_row.set_halign(Gtk.Align.START if compact else Gtk.Align.FILL)
+
     def _build_header(self) -> Gtk.Widget:
         """Titles over the columns of the rows: each laid out as a row's is."""
-        cell = _EffectiveCell(self.controller)
+        cell = self._new_cell()
         header = _columns_box()
         cell.box.remove(cell.warning)
         cell.warning.set_opacity(0)
@@ -693,7 +731,7 @@ class EffectiveView(Gtk.Box):
         return holder
 
     def _create_row(self, item: EffectiveItem) -> Gtk.Widget:
-        cell = _EffectiveCell(self.controller)
+        cell = self._new_cell()
         cell.bind(item)
         # A row filtered out goes; shown again, it is built again.
         return Gtk.ListBoxRow(activatable=False, child=cell.outer)

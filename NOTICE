@@ -34,6 +34,8 @@ Icons
 src/sshtune/data/icons/ are copied from SSH Pilot's resources. Many are
 derived from the Adwaita icon theme (LGPL-3.0 / CC-BY-SA-3.0); confirm each
 icon's origin and licence before the first release.
+document-save-symbolic.svg is copied from the Adwaita icon theme
+(CC-BY-SA-3.0 / LGPL-3.0).
 
 gtkghostty
 ----------

@@ -457,3 +457,41 @@ def test_a_new_folder_an_include_names_is_watched(gtk_app, tmp_path, open_root, 
     pump(1.0)
     (folder / "b.conf").write_text("Host b\n    Port 2299\n")
     assert wait(lambda: len(window._files) == 2, 6)
+
+
+# -- #10: the window is never narrower than what it shows ---------------------------
+
+def test_no_page_needs_more_width_than_the_window_allows(gtk_app, tmp_path, open_root,
+                                                         pump, wait):
+    from gi.repository import Gtk
+
+    from sshtune.gtk import advanced_config_window as acw
+
+    root = tmp_path / "config"
+    root.write_text(
+        'Match exec "true"\n    User x\n'               # the banner, waiting for consent
+        "Host web web-two.example.com\n    HostName very-long-host-name.example.internal\n"
+        "    User deploy\n    Port 2222\n"
+        "    IdentityFile ~/.ssh/a-rather-long-key-file-name-for-a-test_ed25519\n"
+        "    ProxyJump bastion-one.example.com,bastion-two.example.com\n"
+        "Host *\n    ServerAliveInterval 30\n"
+    )
+    window = open_root(root)
+    window.check_host("web")
+    pump(1.0)
+    assert window.banner.get_revealed()
+    minimum = acw._MIN_WIDTH
+    assert window.get_size_request()[0] == minimum
+    window.set_default_size(minimum, 700)
+    pump(1.0)
+    for block in window.editor.blocks:
+        window.select_block(block.uid)
+        for page in ("structured", "effective", "raw"):
+            window.show_page(page)
+            pump(0.3)
+            needed = window.get_content().measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+            assert needed <= minimum, (page, block.patterns, needed)
+    window.set_default_size(300, 700)                # asked narrower: not given
+    pump(0.6)
+    content = window.get_content()
+    assert content.get_width() >= content.measure(Gtk.Orientation.HORIZONTAL, -1)[0]

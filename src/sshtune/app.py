@@ -21,7 +21,7 @@ from .core.store import display_name  # noqa: E402
 from .core.trust import root_key  # noqa: E402
 from .errors import SshtuneError  # noqa: E402
 from .gtk import connection_test_messages as messages  # noqa: E402
-from .gtk.advanced_config_window import AdvancedConfigWindow  # noqa: E402
+from .gtk.advanced_config_window import AdvancedConfigWindow, icon_or_label  # noqa: E402
 from .gtk.terminal_support import terminal_module  # noqa: E402
 from .platform.detect import is_macos  # noqa: E402
 from .platform.paths import openssh_user_dir  # noqa: E402
@@ -78,7 +78,8 @@ class EditorWindow(AdvancedConfigWindow):
         tests.append(_("Quick Check"), "win.quick-check")
         tests.append(_("Test Terminal"), "win.test-terminal")
         self.test_button = Gtk.MenuButton(
-            label=_("Test"), menu_model=tests,
+            child=icon_or_label("execute-to-symbolic", _("Test"), self._narrow_icons),
+            always_show_arrow=True, menu_model=tests,
             tooltip_text=_("Connect to the host being checked, with this draft")
             if terminal_module() is not None else messages.no_terminal_text(),
         )
