@@ -439,6 +439,56 @@ def test_whether_an_included_block_applies_is_openssh_s_answer(tmp_path):
     assert "serveraliveinterval" not in web
 
 
+def test_openssh_names_the_lines_not_the_rules(tmp_path, monkeypatch):
+    """With rules of which line wins that are wrong on purpose (SetEnv
+    collected, ProxyJump none taking ProxyCommand's place), the tagged
+    answer still names the lines OpenSSH uses."""
+    from sshtune.core import ssh_config_draft, ssh_config_effective
+
+    wrong = ssh_config_effective.ACCUMULATING_DIRECTIVES | {"setenv"}
+    monkeypatch.setattr(ssh_config_draft, "ACCUMULATING_DIRECTIVES", wrong)
+    monkeypatch.setattr(ssh_config_effective, "ACCUMULATING_DIRECTIVES", wrong)
+    monkeypatch.setattr(ssh_config_draft, "_slot",
+                        lambda setting, value="": ssh_config_draft._SHARED_SLOTS.get(setting, setting))
+    evaluation = _isolated(tmp_path, """\
+        Host web1
+            SetEnv A=1
+            ProxyJump none
+            Port 2201
+        Host *
+            SetEnv B=2
+            ProxyCommand nc %h %p
+            Port 2201
+        """)
+    lines = {line.line: line for line in evaluation.lines}
+    sources = {s.key: (s.line, s.inferred) for s in evaluation.sources}
+    assert lines[2].state is SshConfigDraftLineState.APPLIED
+    assert lines[6].state is SshConfigDraftLineState.SHADOWED and lines[6].decided_line == 2
+    assert lines[7].state is SshConfigDraftLineState.APPLIED
+    assert sources["setenv"] == (2, False) and sources["proxycommand"] == (7, False)
+    # The same value on two lines: OpenSSH's tag says which one.
+    assert sources["port"] == (4, False)
+    assert lines[8].state is SshConfigDraftLineState.SHADOWED and lines[8].decided_line == 4
+
+
+def test_a_tag_openssh_refuses_falls_back_to_the_rules(tmp_path, monkeypatch):
+    """Should an OpenSSH refuse a tag value, the answer still comes: the
+    lines are named by the rules, as before tags."""
+    from sshtune.core import ssh_config_tags
+
+    real = ssh_config_tags.Tagger._tag
+
+    def bad(self, key):
+        made = real(self, key)
+        return (made[0], "not-a-port") if key == "port" and made else made
+
+    monkeypatch.setattr(ssh_config_tags.Tagger, "_tag", bad)
+    evaluation = _isolated(tmp_path, "Host web1\n    Port 2201\nHost *\n    Port 2202\n")
+    assert evaluation.evaluated, evaluation.errors
+    assert dict(_pairs(evaluation))["port"] == "2201"
+    assert {s.key: s.line for s in evaluation.sources}["port"] == 2
+
+
 def test_line_states_and_what_decided_a_shadowed_line(tmp_path):
     evaluation = _isolated(tmp_path, """\
         Compression yes
@@ -816,16 +866,20 @@ def test_the_command_line_beats_the_configuration_s_lines(tmp_path):
     assert "user" not in evaluation.defaults and "port" not in evaluation.defaults
 
 
-def test_sources_from_other_files_are_marked_inferred(tmp_path):
-    """OpenSSH says which of the draft's blocks apply; a line in an
-    included file is sshtune's own reading, and is marked so."""
+def test_sources_from_other_files_are_inferred_unless_tagged(tmp_path):
+    """A line in an included file is sshtune's own reading, and marked so,
+    unless OpenSSH named it through its tag (Port can carry one; a yes/no
+    option cannot)."""
     _as_user_folder(tmp_path)
     included = tmp_path / "extra.conf"
-    included.write_text("Host web1\n    Port 2200\n")
+    included.write_text("Host web1\n    Port 2200\n    Compression yes\n")
     evaluation = _isolated(tmp_path, f"Host web1\n    User x\nInclude {included}\n")
     sources = {s.key: s for s in evaluation.sources}
     assert sources["user"].inferred is False and sources["user"].file == ""
-    assert sources["port"].inferred is True and sources["port"].file == str(included)
+    assert sources["port"].inferred is False
+    assert (sources["port"].file, sources["port"].line) == (str(included), 2)
+    assert sources["compression"].inferred is True
+    assert sources["compression"].file == str(included)
 
 
 def test_openssh_s_second_pass_is_its_own_answer(tmp_path):

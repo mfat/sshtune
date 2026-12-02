@@ -172,7 +172,7 @@ class ConfigSnapshot:
     def write(
         self, directory: str, root_text: Optional[str] = None,
         target_text: Optional[str] = None, probe_token: Optional[str] = None,
-        root_path: Optional[str] = None,
+        root_path: Optional[str] = None, tagger=None,
     ) -> "WrittenSnapshot":
         """Write the copies into *directory* (created private) and return
         where the ``-F`` file is. *root_text*/*target_text* replace the
@@ -184,7 +184,8 @@ class ConfigSnapshot:
         the draft is an included file) with a ``SendEnv`` marker, as the
         evaluation marks the draft's: ``probes`` maps each marker to the
         real file and header line, so OpenSSH's answer says which of their
-        blocks apply too."""
+        blocks apply too. *tagger* (a :class:`~sshtune.core.ssh_config_tags.Tagger`)
+        tags their option lines as well, under their real file's name."""
         makedirs_private(directory)
         root_given = root_text is not None
         root_text = self.root_text if root_text is None else root_text
@@ -197,6 +198,9 @@ class ConfigSnapshot:
             if probe_token is None or real is None:
                 return text
             from .ssh_config_draft import _with_probes
+
+            if tagger is not None:
+                text = tagger.tag(text, real)
 
             marked, markers = _with_probes(text, f"{probe_token}F{len(probes)}X")
             for marker, line in markers.items():

@@ -21,7 +21,11 @@ Nothing here decides whether a block applies or which value wins: both come
 from ``ssh -G``. Which blocks of the draft apply is asked with a second
 query that plants a ``SendEnv`` marker in each block (OpenSSH collects
 ``SendEnv``, so every block that applies reports its marker). The walk that
-names the line behind each value follows those answers.
+names the line behind each value follows those answers. The same query's
+copy gives every line of most options a value of its own
+(:mod:`sshtune.core.ssh_config_tags`), so OpenSSH's answer also names the
+lines it used; the walk's rules decide only for the rest (yes/no options,
+``Hostname``, ``User``, ``none``).
 
 ``ssh -G`` runs ``Match exec`` commands. Nothing is evaluated while any
 command the evaluation would run is untrusted, saved ones included: see
@@ -68,6 +72,7 @@ from .ssh_config_document import (
 )
 from .keywords import canonical_keyword
 from .ssh_config_snapshot import ConfigSnapshot, SnapshotError, take_snapshot
+from .ssh_config_tags import Tagger
 from .ssh_config_effective import (
     ACCUMULATING_DIRECTIVES,
     _include_children,
@@ -533,7 +538,15 @@ def evaluate_draft(
             drop_owner_rights(directory)
         query_args = dict(user=request.user, port=request.port)
         token = secrets.token_hex(6).upper()
-        probed_text, markers = _with_probes(request.text, token)
+        # Every file's option lines are tagged in the probed copy too, so
+        # OpenSSH's answer names the lines it used (:mod:`.ssh_config_tags`).
+        tagger: Optional[Tagger] = Tagger.for_texts(
+            token,
+            [snapshot.root_text, snapshot.target_text, snapshot.system_text,
+             *snapshot.files.values()],
+            commands,
+        )
+        probed_text, markers = _with_probes(tagger.tag(request.text, ""), token)
 
         # The draft of an included file: OpenSSH is asked about the root,
         # with the draft's copy in the file's place.
@@ -547,20 +560,21 @@ def evaluate_draft(
             markers[read_marker] = 0
             probed_text = f"SendEnv {read_marker}\n{probed_text}"
             plain = snapshot.write(os.path.join(directory, "plain"))
+            probe_args = dict(target_text=probed_text, probe_token=token,
+                              root_path=context.root_path)
             probed = snapshot.write(
-                os.path.join(directory, "probed"), target_text=probed_text,
-                probe_token=token, root_path=context.root_path,
+                os.path.join(directory, "probed"), tagger=tagger, **probe_args,
             )
         else:
             plain = snapshot.write(os.path.join(directory, "plain"))
+            probe_args = dict(root_text=probed_text, probe_token=token)
             probed = snapshot.write(
-                os.path.join(directory, "probed"), root_text=probed_text,
-                probe_token=token,
+                os.path.join(directory, "probed"), tagger=tagger, **probe_args,
             )
         # The other files' blocks are marked too: which of them apply is
         # OpenSSH's answer as well, not sshtune's reading of their headers.
         file_markers = probed.probes
-        asks_probe = bool(markers or file_markers)
+        asks_probe = bool(markers or file_markers or tagger.by_tag)
         draft_file, probe_file = plain.config, probed.config
         context_files = dict(plain.real_of)
         context_files.update(probed.real_of)
@@ -605,6 +619,19 @@ def evaluate_draft(
                 **base,
             )
         run.check()
+        if asks_probe and probe_answer and probe_answer[0][2] and tagger.by_tag:
+            # A tag this OpenSSH refuses: ask again without tags, and let
+            # the rules name the lines.
+            untagged = _with_probes(request.text, token)[0]
+            if target is not None:
+                untagged = f"SendEnv {read_marker}\n{untagged}"
+                probe_args["target_text"] = untagged
+            else:
+                probe_args["root_text"] = untagged
+            probed = snapshot.write(os.path.join(directory, "probed-untagged"), **probe_args)
+            file_markers = probed.probes
+            tagger = None
+            probe_answer = [_query(probed.config, host, run, **query_args)]
         if asks_probe and (not probe_answer or probe_answer[0][2]):
             # Without the second answer nothing says which blocks apply.
             # Reporting values with every block "skipped" would be a wrong
@@ -642,6 +669,11 @@ def evaluate_draft(
             lines, sources, includes, complete = _walk_included(
                 request.text, host, matched if read else None,
                 _effective_map(values), draft_file, target_copy, context_files, applied,
+            )
+        if tagger is not None and probe_answer:
+            given = {k for k, v in (("user", request.user), ("port", request.port)) if v is not None}
+            lines, sources = _with_tag_evidence(
+                request.text, lines, sources, tagger, probe_answer[0][0], given,
             )
 
     # ssh -l / -p beat every line of the configuration: those values come
@@ -692,6 +724,69 @@ def _command_line_wins(
         for item in lines
     )
     return changed, tuple(source for source in sources if source.key not in wanted)
+
+
+def _with_tag_evidence(
+    draft_text: str,
+    lines: Tuple[SshConfigDraftLine, ...],
+    sources: Tuple[SshConfigDraftSource, ...],
+    tagger: "Tagger",
+    answer: Dict[str, List[str]],
+    command_line: Set[str],
+) -> Tuple[Tuple[SshConfigDraftLine, ...], Tuple[SshConfigDraftSource, ...]]:
+    """The rules' lines and sources, corrected by the tagged answer: for an
+    option whose lines were tagged, the lines OpenSSH used are the ones
+    whose tags it printed, and no other tagged line was used."""
+    used = tagger.used(answer)
+    keyword_at = {
+        item.line: canonical_keyword(item.keyword)
+        for block in scan_blocks(draft_text) for item in block.lines
+    }
+    by_key = {source.key: source for source in sources}
+    states = {line.line: line for line in lines}
+    for key in tagger.tagged_keys:
+        if key in command_line:
+            continue                    # -l / -p: _command_line_wins decides
+        taken = used.get(key, [])
+        used_lines = {t.line for t in taken if t.file == ""}
+        # A tagged line of a block that applies, not used: OpenSSH keeps one
+        # line of this option, whatever the list of collected options says.
+        passed_over = any(
+            keyword_at.get(number) == key and tagger.is_tagged("", number)
+            and number not in used_lines
+            and state.state is not SshConfigDraftLineState.INACTIVE
+            for number, state in states.items()
+        )
+        collects = len(taken) > 1 or (key in ACCUMULATING_DIRECTIVES and not passed_over)
+        first = taken[0] if taken else None
+        if first is not None and not collects:
+            by_key[key] = SshConfigDraftSource(key, first.file, first.line, first.block)
+        elif first is None and key not in tagger.untagged:
+            by_key.pop(key, None)       # no line supplies it: a default
+        winner = by_key.get(key)
+        used_here = used_lines
+        for number, state in list(states.items()):
+            if keyword_at.get(number) != key or state.state is SshConfigDraftLineState.INACTIVE:
+                continue
+            if number in used_here:
+                states[number] = SshConfigDraftLine(
+                    number, SshConfigDraftLineState.ACCUMULATED if collects
+                    else SshConfigDraftLineState.APPLIED,
+                )
+            elif tagger.is_tagged("", number) or (first is not None and not collects):
+                if state.state is SshConfigDraftLineState.SHADOWED and first is None:
+                    continue            # beaten by a line the tags cannot see
+                decided = winner if winner is not None and not collects else None
+                if decided is None and first is not None:
+                    decided = SshConfigDraftSource(key, first.file, first.line, first.block)
+                states[number] = SshConfigDraftLine(
+                    number, SshConfigDraftLineState.SHADOWED,
+                    decided_file=decided.file if decided else "",
+                    decided_line=decided.line if decided else 0,
+                    decided_block=decided.block if decided else "",
+                )
+    ordered = tuple(states[number] for number in sorted(states))
+    return ordered, tuple(by_key.values())
 
 
 def _walk_included(
