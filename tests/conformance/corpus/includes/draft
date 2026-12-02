@@ -1,0 +1,15 @@
+Include ~/.ssh/extra/git.conf
+
+Host db*
+    Include scoped/db.conf
+
+Match host web1
+    Include scoped/match.conf
+
+Include does-not-exist/*.conf
+Include missing.conf
+
+Include conf.d/*.conf
+
+Host *
+    ServerAliveInterval 15

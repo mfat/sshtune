@@ -1,0 +1,2 @@
+description = "Tabs, = separators, quoted values, keyword case, comments and odd spacing."
+hosts = ["web1", "other"]

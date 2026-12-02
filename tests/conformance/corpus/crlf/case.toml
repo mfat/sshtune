@@ -1,0 +1,2 @@
+description = "A draft saved with CRLF line ends, as Windows editors write it."
+hosts = ["web1", "other"]

@@ -44,7 +44,10 @@ jobs:
       - name: Lint
         run: python3 -m pyflakes src/sshtune tests
       - name: Unit tests
-        run: python3 -m pytest -q tests
+        # The draft-parity suite fails, not skips, without its bwrap sandbox.
+        env:
+          SSHTUNE_REQUIRE_SANDBOX: "1"
+        run: python3 -m pytest -q -rs tests
       - name: meson test (desktop entry, metainfo)
         run: |
           meson setup _build -Dgtkghostty=disabled

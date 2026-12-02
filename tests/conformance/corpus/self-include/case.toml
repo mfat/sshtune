@@ -1,0 +1,4 @@
+description = "The root includes itself: OpenSSH stops at its nesting limit."
+hosts = ["web1"]
+launches = ["default"]
+expect = "any"

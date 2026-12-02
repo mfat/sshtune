@@ -1,0 +1,23 @@
+SendEnv LANG LC_*
+SetEnv FIRST=global
+
+Host app*
+    IdentityFile ~/.ssh/id_app
+    CertificateFile ~/.ssh/id_app-cert.pub
+    LocalForward 8080 localhost:80
+    RemoteForward 9090 localhost:90
+    DynamicForward 1080
+    SendEnv -LC_* APP_ENV
+    SetEnv FIRST=app SECOND=app
+    UserKnownHostsFile ~/.ssh/known_apps ~/.ssh/known_hosts
+
+Host app1
+    IdentityFile ~/.ssh/id_app1
+    LocalForward 8081 localhost:81
+    SetEnv FIRST=app1
+    IdentitiesOnly yes
+
+Host *
+    IdentityFile ~/.ssh/id_default
+    CertificateFile ~/.ssh/id_default-cert.pub
+    LocalForward 7070 localhost:70

@@ -1,0 +1,39 @@
+Host alias
+    Hostname web1.internal
+
+Host web*
+    Hostname %h.internal
+
+Match host *.internal
+    Port 2202
+
+Match originalhost alias
+    User from-alias
+
+Match originalhost web1 user admin
+    ForwardAgent yes
+
+Match user root
+    Port 22022
+
+Match localuser * !localuser nobody-such
+    ServerAliveCountMax 7
+
+Match exec "test %h = web1.internal"
+    Compression yes
+
+Match exec "true" host db*
+    ConnectTimeout 13
+
+Match exec "false"
+    ConnectTimeout 99
+
+Match !host db*
+    ServerAliveInterval 31
+
+Match final host web1.internal
+    LogLevel ERROR
+
+Match all
+    User fallback
+    ServerAliveInterval 59

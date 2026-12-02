@@ -1,0 +1,7 @@
+Host web1
+    User me
+    ServerAliveInterval 5
+    SendEnv LC_ALL
+
+Host *
+    ForwardX11 no

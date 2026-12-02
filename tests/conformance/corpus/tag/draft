@@ -1,0 +1,8 @@
+Host web*
+    Tag work
+
+Match tagged work
+    Port 2201
+
+Match !tagged work
+    Port 2202

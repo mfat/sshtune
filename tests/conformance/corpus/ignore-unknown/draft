@@ -1,0 +1,6 @@
+IgnoreUnknown UseKeychain,Futur*
+
+Host web1
+    UseKeychain yes
+    FutureOption 3
+    User ok

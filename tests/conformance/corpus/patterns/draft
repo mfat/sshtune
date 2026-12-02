@@ -1,0 +1,23 @@
+Host web? !web2
+    User web-one-digit
+
+Host web* *.example.com
+    User web
+    Port 2201
+
+Host db-* !db-b
+    User dba
+
+Host !never
+    Compression yes
+
+Host 10.0.0.*
+    User lan
+
+Host bastion jump
+    Hostname bastion.example.net
+    User jumper
+
+Host *
+    User fallback
+    Port 22

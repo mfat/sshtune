@@ -1,0 +1,13 @@
+# leading comment
+  
+host	web1   "web 2"
+	USER=tabbed
+    Port = 2201
+    identityfile "~/.ssh/key with space"
+    ProxyCommand=ssh -W %h:%p "jump host"   
+    # indented comment
+
+HOST *
+  ServerAliveInterval   60
+  SendEnv "LANG" LC_*
+  Ciphers=aes128-ctr,aes256-ctr

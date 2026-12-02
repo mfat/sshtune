@@ -1,0 +1,3 @@
+description = "A keyword OpenSSH does not know: the saved file is refused."
+hosts = ["web1"]
+expect = "error"

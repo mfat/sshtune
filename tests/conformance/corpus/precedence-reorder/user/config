@@ -1,0 +1,12 @@
+Host prod-*
+    User deploy
+    Port 2222
+    IdentityFile ~/.ssh/prod_key
+
+Host prod-db
+    Port 2200
+    IdentityFile ~/.ssh/db_key
+
+Host *
+    Port 22
+    ServerAliveInterval 60

@@ -1,0 +1,7 @@
+description = "ssh -l and -p beat the configuration; Match user sees the -l user."
+hosts = ["web1"]
+queries = [
+    {host = "web1", user = "admin"},
+    {host = "web1", port = 2022},
+    {host = "web1", user = "admin", port = 2022},
+]

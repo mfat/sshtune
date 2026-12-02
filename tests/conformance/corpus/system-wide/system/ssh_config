@@ -1,0 +1,10 @@
+Include ssh_config.d/*.conf
+
+Host *
+    ServerAliveInterval 41
+    User system-user
+    HashKnownHosts yes
+    SendEnv LANG
+
+Match host web*
+    ForwardX11 yes

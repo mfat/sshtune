@@ -1,0 +1,2 @@
+description = "A block moved above another: first value wins, accumulated values change order."
+hosts = ["prod-db", "prod-web", "staging"]

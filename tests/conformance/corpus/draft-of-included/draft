@@ -1,0 +1,8 @@
+Host web*
+    Port 2221
+    User work
+    IdentityFile ~/.ssh/id_work
+
+Host db*
+    Port 2222
+    ForwardAgent yes

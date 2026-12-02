@@ -1,0 +1,2 @@
+description = "IgnoreUnknown lets an unknown keyword through."
+hosts = ["web1"]

@@ -1,0 +1,12 @@
+Host web*
+    Hostname %h.example.com
+    IdentityFile ~/.ssh/id_%h_%r
+    CertificateFile %d/.ssh/%n-cert.pub
+    ControlPath ~/.ssh/cm-%C
+    ControlMaster auto
+    UserKnownHostsFile ~/.ssh/known_%n
+
+Host *
+    IdentityFile ~/.ssh/id_%p
+    LocalCommand echo %h %p %r %u %L %l
+    PermitLocalCommand yes

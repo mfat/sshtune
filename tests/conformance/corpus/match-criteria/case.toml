@@ -1,0 +1,4 @@
+description = "Match criteria: host after Hostname, originalhost, user, localuser, exec with tokens, all, final, negation."
+hosts = ["alias", "web1", "web2", "db1"]
+trusted = ["true", "false", "test %h = web1.internal"]
+queries = [{host = "web1", user = "admin"}, {host = "db1", user = "root"}]

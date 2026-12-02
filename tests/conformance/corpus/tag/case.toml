@@ -1,0 +1,4 @@
+description = "Tag and Match tagged (newer OpenSSH; older ones refuse Tag)."
+hosts = ["web1", "db1"]
+queries = [{host = "db1", user = "admin"}]
+expect = "any"

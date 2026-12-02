@@ -1,0 +1,15 @@
+Host a*
+    ProxyJump jump1,user@jump2:2222
+
+Host b*
+    ProxyCommand ssh -W %h:%p jump
+
+Host c*
+    ProxyJump none
+
+Host jump
+    ProxyJump none
+
+Host *
+    ProxyCommand nc %h %p
+    ProxyJump fallback

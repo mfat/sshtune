@@ -1,0 +1,6 @@
+Host web1
+    User crlf
+    Port 2201
+
+Host *
+    ServerAliveInterval 60

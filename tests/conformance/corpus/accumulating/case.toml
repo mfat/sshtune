@@ -1,0 +1,2 @@
+description = "Options that add up across blocks next to ones whose first value wins."
+hosts = ["app1", "app2", "other"]

@@ -1,0 +1,2 @@
+description = "ProxyJump and ProxyCommand compete: whichever comes first wins; none disables."
+hosts = ["a1", "b1", "c1", "jump"]

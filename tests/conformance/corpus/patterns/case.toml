@@ -1,0 +1,2 @@
+description = "Wildcards, ?, negation, several patterns per line, aliases, letter case."
+hosts = ["web1", "WEB2", "web10", "web1.example.com", "db-a", "db-b", "10.0.0.5", "bastion", "jump"]

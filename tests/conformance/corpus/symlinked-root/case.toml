@@ -1,0 +1,4 @@
+description = "~/.ssh/config is a symlink into another folder (dotfiles, NixOS home-manager); its relative Include still resolves in ~/.ssh."
+hosts = ["web1", "other"]
+launches = ["default"]
+links = {config = "~/.ssh/dotfiles/ssh_config"}
