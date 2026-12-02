@@ -1,5 +1,5 @@
 Name:           sshtune
-Version:        %{?version}%{!?version:0.1.0}
+Version:        %{?version}%{!?version:0.2.0}
 Release:        1%{?dist}
 Summary:        Edit, inspect and test SSH client configuration
 
@@ -95,5 +95,8 @@ rm -f %{buildroot}%{_libdir}/%{name}/libgtkghostty-1.so
 %{_mandir}/man1/sshtune.1*
 
 %changelog
+* Wed Dec 02 2026 mFat <mah.fat@gmail.com> - 0.2.0-1
+- Second development release: the line behind each value is OpenSSH's own answer
+
 * Tue Dec 01 2026 mFat <mah.fat@gmail.com> - 0.1.0-1
 - First development release

@@ -41,6 +41,13 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.0" date="2026-12-02" type="development">
+      <description translate="no">
+        <p>Second development release. The line each value comes from is now
+        OpenSSH's own answer, options OpenSSH ignores are shown as ignored,
+        and every option of the installed OpenSSH is tested against it.</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-01" type="development">
       <description translate="no">
         <p>First development release.</p>
