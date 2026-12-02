@@ -46,7 +46,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
 from ..core import advanced_config_fields as fields  # noqa: E402
 from .advanced_config_effective_view import Answer, EffectiveView  # noqa: E402
@@ -266,6 +266,11 @@ class AdvancedConfigBase:
         #: A host kept in question: the one OpenSSH is asked about, whichever
         #: block the window selects. Empty: the selected block's own.
         self._pinned_host = ""
+        #: Whether the user chose the host kept in question (typed it): then
+        #: nothing but the user changes it, not a block picked, the search,
+        #: a source followed, Back or another file (#18). A host the window
+        #: put there itself gives way to the next block picked.
+        self._pin_explicit = False
         #: The host to check was put there by the search (an exact name).
         self._check_from_search = False
         self._host_setup(parent)
@@ -524,8 +529,41 @@ class AdvancedConfigBase:
         above all three views, so it is named once whichever is shown."""
         bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         bar.add_css_class("advcfg-context")
+        bar.append(self._build_pin_bar())
         bar.append(self.structured.block_group)
         return bar
+
+    def _build_pin_bar(self) -> Gtk.Widget:
+        """Says which host is kept in question while the user pinned one,
+        whichever page is shown, with the way back to following blocks."""
+        box = Gtk.Box(spacing=8, margin_start=12, margin_end=12, margin_top=6)
+        box.append(Gtk.Image.new_from_icon_name("computer-symbolic"))
+        self.pin_label = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END)
+        box.append(self.pin_label)
+        unpin = Gtk.Button(label=_("Unpin"), valign=Gtk.Align.CENTER)
+        unpin.add_css_class("flat")
+        unpin.set_tooltip_text(_("Check the selected block's own host again"))
+        unpin.connect("clicked", lambda *_a: self.unpin())
+        box.append(unpin)
+        self.pin_bar = Gtk.Revealer(child=box, reveal_child=False)
+        return self.pin_bar
+
+    def _show_pin(self) -> None:
+        pinned = self._pin_explicit and bool(self._pinned_host)
+        if pinned:
+            self.pin_label.set_label(messages.pinned_host_text(self._pinned_host))
+            self.pin_label.set_tooltip_text(self.pin_label.get_label())
+        self.pin_bar.set_reveal_child(pinned)
+        self.effective.set_pinned(pinned)
+
+    def unpin(self) -> None:
+        """Stop keeping the host the user chose: the selected block says
+        which host is checked again."""
+        if not self._pinned_host:
+            return
+        self._check_from_search = False
+        self._set_typed("")
+        self._target_changed(idle=not self._answer_ready(), execute=True)
 
     # ------------------------------------------------------------------
     # convenience for callers and tests
@@ -568,8 +606,10 @@ class AdvancedConfigBase:
         selected block's own host again."""
         self._check_from_search = False
         if text.strip() == self._pinned_host:
+            if text.strip() and not self._pin_explicit:
+                self._set_typed(text, explicit=True)   # now the user's choice
             return
-        self._set_typed(text)
+        self._set_typed(text, explicit=True)
         self._target_changed(execute=True)
 
     # -- the search field ------------------------------------------------
@@ -586,7 +626,9 @@ class AdvancedConfigBase:
         # resolves for b, not for a. Anything else typed is a search only,
         # and a host the search put there goes with it.
         named = typed if typed in plain_host_names(self.editor.blocks) else ""
-        if named or self._check_from_search:
+        if self._pin_explicit:
+            named = ""                  # a host the user pinned stays
+        elif named or self._check_from_search:
             self._check_from_search = bool(named)
             if named != self._pinned_host:
                 self._set_typed(named)
@@ -607,11 +649,15 @@ class AdvancedConfigBase:
 
     # -- the host being checked -------------------------------------------
 
-    def _set_typed(self, text: str) -> None:
+    def _set_typed(self, text: str, *, explicit: bool = False) -> None:
         """Keep a host in question whichever block the window selects (a
         source followed, a host name searched for, ``go_to`` with *pin*);
-        "" hands the question back to the selected block."""
+        "" hands the question back to the selected block. *explicit*: the
+        user chose it (see ``_pin_explicit``)."""
         self._pinned_host = text.strip()
+        self._pin_explicit = explicit and bool(self._pinned_host)
+        if hasattr(self, "pin_bar"):
+            self._show_pin()
 
     # ------------------------------------------------------------------
     # background work
@@ -1163,7 +1209,7 @@ class AdvancedConfigBase:
             return
         self._pending_target = None
         host, line, option = target["host"], target["line"], target["option"]
-        if target["pin"] and host:
+        if target["pin"] and host and not self._pin_explicit:
             self._set_typed(host)
             self._target_changed(execute=True)
         uid = self.editor.owner_of_line(line, self._loaded_lines) if line else None
@@ -1636,9 +1682,10 @@ class AdvancedConfigBase:
         Picking a block means "show me this one": a host the window put in
         question on its own (a source followed from Effective, a host name
         searched for, ``go_to`` with *pin*) gives way to the block's own,
-        so Effective follows the selection."""
+        so Effective follows the selection. A host the user typed stays
+        (#18): Unpin gives the question back to the blocks."""
         self.select_block(uid, execute=True)
-        if self._pinned_host:
+        if self._pinned_host and not self._pin_explicit:
             self._check_from_search = False
             self._set_typed("")
             self._target_changed(idle=not self._answer_ready(), execute=True)
@@ -1767,7 +1814,7 @@ class AdvancedConfigBase:
             uid = self.editor.owner_of_line(place["line"], self.editor.lines)
         if self.editor.find_block(uid) is not None:
             self.select_block(uid)
-        if place["pinned"] != self._pinned_host:
+        if place["pinned"] != self._pinned_host and not self._pin_explicit:
             self._set_typed(place["pinned"])
             self._target_changed(execute=True)
         self.show_page(place["page"])

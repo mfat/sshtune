@@ -398,6 +398,7 @@ class EffectiveView(Gtk.Box):
             [Gtk.AccessibleProperty.LABEL], [_("Host to check")]
         )
         self.host_entry.connect("changed", self._on_host_changed)
+        self.host_entry.connect("icon-press", self._on_host_icon)
         self.content.append(self.host_entry)
 
         self.summary = self._build_summary()
@@ -458,6 +459,21 @@ class EffectiveView(Gtk.Box):
         self._set_chip_labels({ALL: 0, THIS_BLOCK: 0, OTHER: 0, DEFAULT: 0, ATTENTION: 0})
 
     # -- the host checked -----------------------------------------------------------
+
+    def set_pinned(self, pinned: bool) -> None:
+        """Offer Unpin in the field while the user keeps its host."""
+        entry = self.host_entry
+        entry.set_icon_from_icon_name(
+            Gtk.EntryIconPosition.SECONDARY, "window-close-symbolic" if pinned else None
+        )
+        if pinned:
+            entry.set_icon_tooltip_text(
+                Gtk.EntryIconPosition.SECONDARY, _("Unpin: check the selected block's own host")
+            )
+
+    def _on_host_icon(self, _entry, position) -> None:
+        if position == Gtk.EntryIconPosition.SECONDARY:
+            self.controller.unpin()
 
     def _on_host_changed(self, entry) -> None:
         if not self._setting_host:

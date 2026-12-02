@@ -495,3 +495,85 @@ def test_no_page_needs_more_width_than_the_window_allows(gtk_app, tmp_path, open
     pump(0.6)
     content = window.get_content()
     assert content.get_width() >= content.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+
+
+# -- #18: a host the user pins stays, whatever is navigated -------------------------
+
+def _pin_config(tmp_path):
+    inc = tmp_path / "inc.conf"
+    inc.write_text("Host other\n    Port 2203\n")
+    root = tmp_path / "config"
+    root.write_text(
+        f"Include {inc}\nHost web\n    Port 2201\nHost db\n    Port 2202\n"
+        "Host *\n    ServerAliveInterval 30\n"
+    )
+    return root, inc
+
+
+def _block(window, patterns):
+    return next(b for b in window.editor.blocks if b.patterns.strip() == patterns)
+
+
+def _navigate_everywhere(window, inc, pump, wait):
+    """Every way the window moves: a block picked, the search, the Raw
+    view's cursor, a source followed, Back and Forward, another file."""
+    seen = []
+    window.block_picked(_block(window, "web").uid)
+    seen.append(("picked", window.target_text()))
+    window.target_entry.set_text("web")
+    pump(0.3)
+    seen.append(("search", window.target_text()))
+    window.target_entry.set_text("")
+    pump(0.3)
+    window.select_block(_block(window, "*").uid)             # the Raw view's cursor
+    seen.append(("raw", window.target_text()))
+    window.reveal_line(window.editor.lines.headers[_block(window, "web").uid])
+    pump(0.3)
+    seen.append(("source", window.target_text()))
+    window.go_back()
+    pump(0.3)
+    seen.append(("back", window.target_text()))
+    window.go_forward()
+    pump(0.3)
+    seen.append(("forward", window.target_text()))
+    window.open_file(str(inc))
+    assert wait(lambda: window._file == str(inc))
+    seen.append(("file", window.target_text()))
+    window.open_file("")
+    assert wait(lambda: window._file == "")
+    return seen
+
+
+def test_a_pinned_host_stays_whatever_is_navigated(gtk_app, tmp_path, open_root, pump, wait):
+    from gi.repository import Gtk
+
+    root, inc = _pin_config(tmp_path)
+    window = open_root(root)
+    window.check_host("db")
+    assert window.pin_bar.get_reveal_child() and "db" in window.pin_label.get_label()
+    assert window.effective.host_entry.get_icon_name(Gtk.EntryIconPosition.SECONDARY)
+    seen = _navigate_everywhere(window, inc, pump, wait)
+    assert all(host == "db" for _how, host in seen), seen
+    assert window._pin_explicit and window.pin_bar.get_reveal_child()
+    assert wait(lambda: window._evaluation is not None and window._evaluation.evaluated
+                and {v.key: v.value for v in window._evaluation.values}["port"] == "2202")
+
+    # Unpin: the selected block says again.
+    window.block_picked(_block(window, "web").uid)
+    window.unpin()
+    assert window.target_text() == "web" and not window.pin_bar.get_reveal_child()
+    assert not window.effective.host_entry.get_icon_name(Gtk.EntryIconPosition.SECONDARY)
+
+
+def test_without_a_pin_the_selection_decides(gtk_app, tmp_path, open_root, pump, wait):
+    root, inc = _pin_config(tmp_path)
+    window = open_root(root)
+    window.block_picked(_block(window, "db").uid)
+    assert window.target_text() == "db" and not window.pin_bar.get_reveal_child()
+    seen = dict(_navigate_everywhere(window, inc, pump, wait))
+    assert seen["picked"] == "web" and seen["search"] == "web"
+    assert not window._pin_explicit and not window.pin_bar.get_reveal_child()
+    # A host the window kept itself (a source followed) gives way to a block picked.
+    window.reveal_line(window.editor.lines.headers[_block(window, "web").uid])
+    window.block_picked(_block(window, "db").uid)
+    assert window.target_text() == "db"

@@ -475,6 +475,11 @@ def source_label(source, *, default: bool = False, command_line: bool = False) -
     return _("from the global options")
 
 
+def pinned_host_text(host: str) -> str:
+    """The bar over the pages while the user keeps a host in question."""
+    return _("Checking {host}, whichever block is selected").format(host=host)
+
+
 def applies_text(applies, host: str) -> str:
     """Whether the block on screen applies to the host being checked."""
     if applies is None or not host:
