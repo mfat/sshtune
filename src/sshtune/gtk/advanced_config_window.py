@@ -118,6 +118,10 @@ _CSS = """
 .advcfg-card-band switch slider { background-color: white; }
 .advcfg-card-body { padding: 10px 0 0 0; }
 .advcfg-card-title { font-size: 1.3em; font-weight: bold; }
+/* The hosts a Host block names: links to the Test Terminal, in the title's
+   own colour, underlined under the pointer. */
+.advcfg-card-title.advcfg-host-links link { color: inherit; text-decoration-line: none; }
+.advcfg-card-title.advcfg-host-links link:hover { text-decoration-line: underline; }
 .advcfg-block-list:drop(active) { box-shadow: none; }
 .advcfg-block-list > row.advcfg-file-row { min-height: 0; }
 .advcfg-flash { outline: 2px solid @accent_color; outline-offset: 2px; }
@@ -1763,6 +1767,19 @@ class AdvancedConfigBase:
         self._jumped(messages.where(
             "", line, messages.block_title(block.kind, block.patterns) if block else ""
         ))
+
+    def can_open_terminal(self) -> bool:
+        """Whether a host named can be connected to in the Test Terminal:
+        the window can start one (the application's editor window) and the
+        terminal widget is installed."""
+        from .terminal_support import terminal_module
+
+        return callable(getattr(self, "start_test", None)) and terminal_module() is not None
+
+    def open_terminal(self, host: str) -> None:
+        """Connect to *host* in the Test Terminal, with the draft as it is."""
+        if host and self.can_open_terminal():
+            self.start_test("terminal", host)
 
     def follow_host(self, host: str) -> None:
         """Show the block of *host* (an Applies To chip). A jump."""

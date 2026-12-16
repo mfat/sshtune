@@ -85,12 +85,13 @@ class EditorWindow(AdvancedConfigWindow):
         )
         header.pack_end(self.test_button)
 
-    def start_test(self, mode: str) -> None:
-        """Test the host being checked with the draft as it is now."""
+    def start_test(self, mode: str, host: str = "") -> None:
+        """Test *host* (by default the host being checked) with the draft
+        as it is now."""
         from .core.target import parse_target
         from .gtk.connection_test_window import ConnectionTestWindow
 
-        target = parse_target(self.target_text())
+        target = parse_target(host or self.target_text())
         if not target.host or any(c.isspace() for c in target.host):
             self._toasts.add_toast(Adw.Toast.new(messages.no_host_text()))
             return

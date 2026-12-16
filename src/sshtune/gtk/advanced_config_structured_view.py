@@ -580,6 +580,10 @@ class StructuredView(Gtk.Box):
         self.head_title.add_css_class("monospace")
         self.head_title.add_css_class("advcfg-card-title")
         self.head_title.set_ellipsize(Pango.EllipsizeMode.END)
+        # A block for named hosts: each name a link that opens the Test
+        # Terminal to it (see _show_heading).
+        self.head_title.connect("activate-link", self._on_title_link)
+        self._head_state: Optional[tuple] = None
         names.append(self.head_title)
         self.head_caption = Gtk.Label(xalign=0)
         self.head_caption.add_css_class("dim-label")
@@ -981,10 +985,26 @@ class StructuredView(Gtk.Box):
     def _show_heading(self, block: Block) -> None:
         title = messages.block_list_title(block.kind, block.patterns)
         set_class(self.head_title, "monospace", block.kind != GLOBAL)
-        if self.head_title.get_label() != title:
-            self.head_title.set_label(title)
-            self.head_title.set_tooltip_text(messages.block_title(block.kind, block.patterns))
         category = block_category(block.kind, block.patterns)
+        # The hosts a Host block names, when the Test Terminal can reach them.
+        hosts = (tuple(t for t in block.patterns.split() if '"' not in t)
+                 if category == "connection" and not block.disabled
+                 and self._can_open_terminal() else ())
+        state = (title, hosts)
+        if self._head_state != state:
+            self._head_state = state
+            if hosts:
+                self.head_title.set_markup(" ".join(
+                    '<a href="{0}" title="{1}">{0}</a>'.format(
+                        GLib.markup_escape_text(host),
+                        GLib.markup_escape_text(messages.open_terminal_to(host)))
+                    for host in hosts
+                ))
+            else:
+                self.head_title.set_use_markup(False)
+                self.head_title.set_label(title)
+            self.head_title.set_tooltip_text(messages.block_title(block.kind, block.patterns))
+        set_class(self.head_title, "advcfg-host-links", bool(hosts))
         kind = messages.block_category_label(
             category, len(block.patterns.split()) or 1, block.kind,
         )
@@ -998,6 +1018,16 @@ class StructuredView(Gtk.Box):
             self.head_file.set_label(self._file_name)
             self.head_file.set_tooltip_text(self._file_name or None)
         self.head_file_line.set_visible(bool(self._file_name))
+
+    def _can_open_terminal(self) -> bool:
+        check = getattr(self.controller, "can_open_terminal", None)
+        return bool(check is not None and check())
+
+    def _on_title_link(self, _label, uri: str) -> bool:
+        """A host name in the title: the Test Terminal to it (never the
+        browser)."""
+        self.controller.open_terminal(uri)
+        return True
 
     def _show_status(self, answer: AnswerView) -> None:
         """Only what says something: the hosts a pattern or Match block
@@ -1080,6 +1110,8 @@ class StructuredView(Gtk.Box):
         for name in shown[:self._APPLIES_SHOWN] if folded else shown:
             chip = Gtk.Button(label=name, tooltip_text=messages.show_host_block(name))
             chip.connect("clicked", lambda *_a, n=name: self.controller.follow_host(n))
+            if self._can_open_terminal():
+                self._add_host_menu(chip, name)
             self.applies_chips.append(chip)
         if len(shown) > self._APPLIES_SHOWN:
             label = (messages.more_hosts(len(shown) - self._APPLIES_SHOWN) if folded
@@ -1089,6 +1121,34 @@ class StructuredView(Gtk.Box):
             toggle.connect("clicked", lambda *_a: self._toggle_applies(block, hosts))
             self.applies_chips.append(toggle)
             self.applies_more = toggle
+
+    def _add_host_menu(self, chip: Gtk.Button, name: str) -> None:
+        """A right click (or a long press) on a host chip: show its block,
+        or open the Test Terminal to it."""
+        click = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
+        click.connect("pressed", lambda *_a: self._show_host_menu(chip, name))
+        chip.add_controller(click)
+        press = Gtk.GestureLongPress(touch_only=True)
+        press.connect("pressed", lambda *_a: self._show_host_menu(chip, name))
+        chip.add_controller(press)
+
+    def _show_host_menu(self, chip: Gtk.Button, name: str) -> Gtk.Popover:
+        # Made each time and let go when closed: the chips are remade with
+        # every answer, and a popover must not outlive its chip.
+        popover = Gtk.Popover()
+        popover.set_parent(chip)
+        popover.connect("closed", lambda p: GLib.idle_add(lambda: (p.unparent(), False)[1]))
+        items = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        for label, act in ((messages.open_terminal_label(), self.controller.open_terminal),
+                           (messages.show_block_label(), self.controller.follow_host)):
+            item = Gtk.Button(label=label)
+            item.add_css_class("flat")
+            item.get_child().set_xalign(0)
+            item.connect("clicked", lambda *_a, f=act: (popover.popdown(), f(name)))
+            items.append(item)
+        popover.set_child(items)
+        popover.popup()
+        return popover
 
     def _toggle_applies(self, block, hosts) -> None:
         self._applies_all = not self._applies_all

@@ -703,3 +703,43 @@ def test_a_missing_root_opens_empty_and_is_created_private(gtk_app, tmp_path, pu
     assert root.read_text() == "Host web\n    Port 2201\n"
     if os.name != "nt":
         assert st.S_IMODE(os.stat(root).st_mode) == 0o600
+
+
+# -- a host named on screen opens the Test Terminal ---------------------------------
+
+def test_a_named_host_opens_the_test_terminal(gtk_app, tmp_path, open_root, pump, wait,
+                                              monkeypatch):
+    root = tmp_path / "config"
+    root.write_text("Host web db\n    Port 22\n\nHost *.lan\n    User me\n\nHost box.lan\n")
+    window = open_root(root)
+    opened = []
+    monkeypatch.setattr(window, "can_open_terminal", lambda: True)
+    monkeypatch.setattr(window, "start_test", lambda mode, host="": opened.append((mode, host)))
+
+    # The title card of a Host block: each name a link to the terminal.
+    window.block_picked(_block(window, "web db").uid)
+    title = window.structured.head_title
+    assert wait(lambda: 'href="db"' in title.get_label())
+    title.emit("activate-link", "db")
+    assert opened == [("terminal", "db")]
+
+    # A pattern block names no host to connect to: its title is plain.
+    window.block_picked(_block(window, "*.lan").uid)
+    assert wait(lambda: title.get_label() == "*.lan")
+
+    # Its Applies To chips: a right click offers the terminal.
+    chips = window.structured.applies_chips
+    assert wait(lambda: any(getattr(c, "get_label", lambda: "")() == "box.lan"
+                            for c in _children(chips)))
+    chip = next(c for c in _children(chips) if c.get_label() == "box.lan")
+    menu = window.structured._show_host_menu(chip, "box.lan")
+    first = menu.get_child().get_first_child()
+    first.emit("clicked")
+    assert opened[-1] == ("terminal", "box.lan")
+
+
+def _children(widget):
+    child = widget.get_first_child()
+    while child is not None:
+        yield child
+        child = child.get_next_sibling()

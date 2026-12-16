@@ -165,6 +165,21 @@ def show_host_block(host: str) -> str:
     return _("Show the block of {host}").format(host=host)
 
 
+def open_terminal_to(host: str) -> str:
+    """The tooltip of a host name that opens the Test Terminal to it."""
+    return _("Open a Test Terminal to {host}").format(host=host)
+
+
+def open_terminal_label() -> str:
+    """A menu item: connect to the host in the Test Terminal."""
+    return _("Open Test Terminal")
+
+
+def show_block_label() -> str:
+    """A menu item: show the block of the host."""
+    return _("Show Its Block")
+
+
 def no_host_text() -> str:
     """While the block picked names no host and none is kept in question."""
     return _("Type a host name above to see what OpenSSH would use for it.")
