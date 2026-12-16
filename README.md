@@ -57,7 +57,7 @@ German, Spanish, Persian, French, Portuguese, Brazilian Portuguese, Russian and 
 See [Requirements](#requirements).
 
 ```sh
-scripts/run-dev.sh path/to/config                     # default: ~/.ssh/config; uses a local gtkghostty build
+python run.py path/to/config                         # default: ~/.ssh/config; uses a local gtkghostty build
 PYTHONPATH=src python3 -m sshtune check web           # headless: what ssh resolves for "web"
 PYTHONPATH=src python3 -m sshtune lint                # headless: problems ssh would complain about
 python3 -m pytest tests
